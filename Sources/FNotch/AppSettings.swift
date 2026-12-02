@@ -10,6 +10,11 @@ final class AppSettings {
         didSet { values.save(to: .standard) }
     }
 
+    var idle: IdleChoice {
+        get { values.idle }
+        set { values.idle = newValue }
+    }
+
     var style: Style {
         get { values.style }
         set { values.style = newValue }

@@ -72,3 +72,25 @@ private func openPanel() -> PanelBehavior {
     panel.pointer(overPanel: true, at: 0.5)
     #expect(panel.nextChange == nil)
 }
+
+@Test func idleViewShowsClockAndWaveByDefault() {
+    let panel = PanelBehavior()
+    #expect(panel.showsClock)
+    #expect(panel.showsWave)
+}
+
+@Test func idleViewShowsOnlyWhatWasChosen() {
+    var panel = PanelBehavior()
+    panel.idle = .clockOnly
+    #expect(panel.showsClock && !panel.showsWave)
+    panel.idle = .waveOnly
+    #expect(!panel.showsClock && panel.showsWave)
+    panel.idle = .clockAndWave
+    #expect(panel.showsClock && panel.showsWave)
+}
+
+@Test func changingTheIdleChoiceKeepsTheOpenPanelOpen() {
+    var panel = openPanel()
+    panel.idle = .waveOnly
+    #expect(panel.isOpen)
+}

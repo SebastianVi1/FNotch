@@ -5,13 +5,17 @@ public struct PanelBehavior: Sendable {
     public static let closeDelay = 0.3
 
     public private(set) var isOpen = false
+    /// What the user chose the Idle view to show.
+    public var idle = IdleChoice.clockAndWave
+    public var showsClock: Bool { idle != .waveOnly }
+    public var showsWave: Bool { idle != .clockOnly }
     private var pending: (opens: Bool, due: Double)?
 
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? { pending?.due }
 
-    public init() {}
+    public init(idle: IdleChoice = .clockAndWave) { self.idle = idle }
 
     public mutating func pointer(overPanel: Bool, at now: Double) {
         time(passesTo: now)
