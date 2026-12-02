@@ -1,0 +1,111 @@
+/// What the open Panel shows.
+public enum PanelContent: Equatable, Sendable {
+    /// Nothing is playing.
+    case idle
+    case nowPlaying(NowPlaying)
+}
+
+/// Decides when the Panel is open. Independent of the screen and the system: it is told
+/// where the pointer is and what time it is, and reports the result.
+public struct PanelBehavior: Sendable {
+    public static let openDelay = 0.1
+    public static let closeDelay = 0.3
+
+    public private(set) var isOpen = false
+    /// What the user chose the Idle view to show.
+    public var idle = IdleChoice.clockAndWave
+    public var showsClock: Bool { idle.showsClock }
+    public var showsWave: Bool { idle.showsWave }
+    private var pending: (opens: Bool, due: Double)?
+
+    /// Whether the music player is on. When off, playback reports are ignored, so the Panel
+    /// shows the Idle view and nothing shows beside the closed Notch. Turning it off forgets
+    /// what was playing (and the 3 s after pausing); turning it on shows nothing until the
+    /// next report.
+    public var musicPlayerOn = true {
+        didSet {
+            guard musicPlayerOn != oldValue, !musicPlayerOn else { return }
+            nowPlaying = nil
+            hideAt = nil
+        }
+    }
+
+    /// When the state next changes if nothing else happens; nil when nothing is pending.
+    /// Lets the caller sleep until then instead of polling.
+    public var nextChange: Double? {
+        [pending?.due, hideDeadline].compactMap { $0 }.min()
+    }
+
+    /// Art and equalizer show beside the closed Notch while something plays, and for
+    /// `lingerAfterPausing` seconds after it pauses. The Panel shows the track itself when open.
+    public static let lingerAfterPausing = 3.0
+    public var showsBesideNotch: Bool {
+        guard !isOpen, let nowPlaying else { return false }
+        return nowPlaying.isPlaying || (hideAt.map { clock < $0 } ?? false)
+    }
+
+    /// The moment the art and equalizer next disappear, if that is still ahead.
+    private var hideDeadline: Double? {
+        guard showsBesideNotch, let hideAt, nowPlaying?.isPlaying == false else { return nil }
+        return hideAt
+    }
+
+    /// Latest time the behavior was told; playback and the 3 s are judged against it.
+    private var clock = 0.0
+    /// When the art and equalizer stop, set when playing turns to paused.
+    private var hideAt: Double?
+
+    /// The Idle view when nothing is playing, otherwise the track.
+    public var content: PanelContent {
+        nowPlaying.map(PanelContent.nowPlaying) ?? .idle
+    }
+
+    public private(set) var nowPlaying: NowPlaying?
+
+    /// The progress bar moves only while the Panel is open and the track plays.
+    public var animatesProgress: Bool { isOpen && nowPlaying?.isPlaying == true }
+
+    public init(idle: IdleChoice = .clockAndWave, nowPlaying: NowPlaying? = nil) {
+        self.idle = idle
+        self.nowPlaying = nowPlaying
+    }
+
+    /// What the player reports now; nil when nothing is playing or it could not be read.
+    /// `now` defaults to the latest time the behavior knows.
+    public mutating func playback(_ nowPlaying: NowPlaying?, at now: Double? = nil) {
+        if let now { clock = max(clock, now) }
+        guard musicPlayerOn else { return }
+        let wasPlaying = self.nowPlaying?.isPlaying == true
+        switch nowPlaying?.isPlaying {
+        case true?: hideAt = nil
+        case false? where wasPlaying: hideAt = clock + Self.lingerAfterPausing
+        case false?: break
+        case nil: hideAt = nil
+        }
+        self.nowPlaying = nowPlaying
+    }
+
+    /// Closes the Panel and forgets any pending open or close, as when the screen changes.
+    /// What is playing, and the time left beside the Notch, are kept.
+    public mutating func reset() {
+        isOpen = false
+        pending = nil
+    }
+
+    public mutating func pointer(overPanel: Bool, at now: Double) {
+        time(passesTo: now)
+        if overPanel == isOpen {
+            pending = nil
+        } else if pending == nil {
+            pending = (overPanel, now + (overPanel ? Self.openDelay : Self.closeDelay))
+        }
+    }
+
+    public mutating func time(passesTo now: Double) {
+        clock = max(clock, now)
+        if let pending, now >= pending.due {
+            isOpen = pending.opens
+            self.pending = nil
+        }
+    }
+}
