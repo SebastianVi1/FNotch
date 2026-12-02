@@ -1,0 +1,73 @@
+import SwiftUI
+
+private let coral = Color(red: 1, green: 0.54, blue: 0.40)
+private let violet = Color(red: 0.49, green: 0.42, blue: 1)
+private let teal = Color(red: 0.18, green: 0.78, blue: 0.71)
+
+/// Clock and date on the left, resting wave on the right, over a drifting glow.
+struct IdleView: View {
+    var body: some View {
+        HStack {
+            TimelineView(.everyMinute) { context in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(context.date, format: .dateTime.hour().minute())
+                        .font(.system(size: 44, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                    Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+            }
+            Spacer()
+            RestingWave()
+        }
+        .padding(.horizontal, 30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Glow())
+    }
+}
+
+private struct RestingWave: View {
+    @State private var low = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let bars = 15
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<bars, id: \.self) { index in
+                let arc = sin(.pi * (Double(index) + 0.5) / Double(bars))
+                Capsule()
+                    .fill(LinearGradient(colors: [coral, violet], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 5, height: 10 + 38 * arc * (index.isMultiple(of: 2) ? 1 : 0.6))
+                    .scaleEffect(y: low ? 0.4 : 1)
+                    .animation(.easeInOut(duration: 1.2).repeatForever().delay(Double(index) * 0.13),
+                               value: low)
+            }
+        }
+        .onAppear { low = !reduceMotion }
+    }
+}
+
+private struct Glow: View {
+    @State private var shifted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            blob(coral, at: UnitPoint(x: 0.15, y: 1))
+            blob(violet, at: UnitPoint(x: 0.6, y: 1.15))
+            blob(teal, at: UnitPoint(x: 0.95, y: 0.75))
+        }
+        .opacity(0.45)
+        .scaleEffect(shifted ? 1.12 : 1)
+        .offset(x: shifted ? 24 : 0)
+        .animation(.easeInOut(duration: 9).repeatForever(), value: shifted)
+        .onAppear { shifted = !reduceMotion }
+    }
+
+    // Radial gradients are already soft, which avoids an expensive blur filter.
+    private func blob(_ color: Color, at center: UnitPoint) -> some View {
+        RadialGradient(colors: [color, color.opacity(0)], center: center, startRadius: 0, endRadius: 150)
+    }
+}

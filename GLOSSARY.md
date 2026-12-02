@@ -1,0 +1,25 @@
+# FNotch
+
+A free Mac app that turns the area around the screen's camera cutout into a small interactive surface.
+
+## Language
+
+**Notch**:
+The physical camera cutout at the top of the built-in screen.
+_Avoid_: Island
+
+**Panel**:
+The surface the app shows around the **Notch**, which opens when the pointer hovers over it.
+_Avoid_: Window, popup, drawer
+
+**Style**:
+The look of the open **Panel**: either Solid (opaque black) or Translucent (dark and see-through).
+_Avoid_: Theme, skin, mode
+
+**Idle view**:
+What the open **Panel** shows when nothing is playing.
+_Avoid_: Empty state, home screen
+
+**Settings**:
+The place where the user chooses how the app behaves and looks, including the **Style**.
+_Avoid_: Config panel, preferences, options (the word **Panel** means only the surface around the **Notch**)
