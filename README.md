@@ -21,6 +21,11 @@ Open `Package.swift` in Xcode, choose the `FNotch` scheme and press Run. Run the
 
 A run from Xcode is a bare executable, not an app bundle. The music player and launch at login do not work there: the now-playing adapter is bundled only by `scripts/make-app.sh`, and launch at login needs the app bundle. To try either, build with `scripts/make-app.sh` and open `build/FNotch.app`.
 
+## Develop
+
+- **See a change as you type:** open `Sources/FNotch/Previews.swift` in Xcode and show the canvas (Editor > Canvas).
+- **Try it in the real app:** run `scripts/dev.sh`. It rebuilds and reopens FNotch each time you save. Press Control-C to stop.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
