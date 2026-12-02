@@ -14,13 +14,11 @@ final class PanelModel {
 /// animates. While closed it ignores the mouse, so it never blocks clicks.
 @MainActor
 final class PanelController {
-    private static let openDelay = Duration.milliseconds(100)
-    private static let closeDelay = Duration.milliseconds(300)
-
     private let model = PanelModel()
     private let window: NSPanel
     private var geometry: PanelGeometry?
-    private var pending: Task<Void, Never>?
+    private var behavior = PanelBehavior()
+    private var wake: Task<Void, Never>?
     private var monitors: [Any] = []
 
     init() {
@@ -62,7 +60,8 @@ final class PanelController {
         }
         guard let screen = builtIn else {
             geometry = nil
-            setOpen(false)
+            behavior = PanelBehavior()
+            apply()
             window.orderOut(nil)
             return
         }
@@ -79,28 +78,30 @@ final class PanelController {
         window.orderFrontRegardless()
     }
 
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+
     private func pointerMoved() {
         guard let geometry else { return }
-        let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: model.isOpen)
-        guard hovering != model.isOpen else {
-            pending?.cancel()
-            pending = nil
-            return
-        }
-        guard pending == nil else { return }
-        pending = Task { [weak self] in
-            try? await Task.sleep(for: hovering ? Self.openDelay : Self.closeDelay)
-            guard !Task.isCancelled else { return }
-            self?.pending = nil
-            self?.setOpen(hovering)
+        let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
+        behavior.pointer(overPanel: hovering, at: now)
+        apply()
+    }
+
+    /// Shows the behavior's result and sleeps until its next change; no polling.
+    private func apply() {
+        setOpen(behavior.isOpen)
+        wake?.cancel()
+        wake = nil
+        guard let due = behavior.nextChange else { return }
+        wake = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due - (self?.now ?? due))))
+            guard !Task.isCancelled, let self else { return }
+            self.behavior.time(passesTo: self.now)
+            self.apply()
         }
     }
 
     private func setOpen(_ open: Bool) {
-        if !open {
-            pending?.cancel()
-            pending = nil
-        }
         window.ignoresMouseEvents = !open
         model.isOpen = open
     }
