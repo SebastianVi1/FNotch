@@ -7,8 +7,10 @@ struct PanelView: View {
 
     var body: some View {
         let open = model.isOpen
-        let size = open ? PanelGeometry.openSize : model.notchSize
-        let radius: CGFloat = open ? 30 : 10
+        // With Reduce Motion the shape never resizes; it only fades in and out.
+        let drawnOpen = open || reduceMotion
+        let size = drawnOpen ? PanelGeometry.openSize : model.notchSize
+        let radius: CGFloat = drawnOpen ? 30 : 10
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius,
                                            style: .continuous)
 
@@ -24,11 +26,12 @@ struct PanelView: View {
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipShape(shape)
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: open ? 0.74 : 0.9),
+                   value: open)
         // The physical Notch already covers this area, so draw nothing while closed.
         .opacity(open ? 1 : 0)
-        .animation(open ? nil : .linear(duration: 0.05).delay(0.35), value: open)
-        .animation(reduceMotion ? .easeOut(duration: 0.15)
-                                : .spring(response: 0.38, dampingFraction: open ? 0.74 : 0.9),
+        .animation(reduceMotion ? .easeInOut(duration: 0.2)
+                                : (open ? nil : .linear(duration: 0.05).delay(0.35)),
                    value: open)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
