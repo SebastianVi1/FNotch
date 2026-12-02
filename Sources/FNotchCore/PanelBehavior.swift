@@ -1,3 +1,10 @@
+/// What the open Panel shows.
+public enum PanelContent: Equatable, Sendable {
+    /// Nothing is playing.
+    case idle
+    case nowPlaying(NowPlaying)
+}
+
 /// Decides when the Panel is open. Independent of the screen and the system: it is told
 /// where the pointer is and what time it is, and reports the result.
 public struct PanelBehavior: Sendable {
@@ -15,7 +22,22 @@ public struct PanelBehavior: Sendable {
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? { pending?.due }
 
-    public init(idle: IdleChoice = .clockAndWave) { self.idle = idle }
+    /// The Idle view when nothing is playing, otherwise the track.
+    public var content: PanelContent {
+        nowPlaying.map(PanelContent.nowPlaying) ?? .idle
+    }
+
+    public private(set) var nowPlaying: NowPlaying?
+
+    public init(idle: IdleChoice = .clockAndWave, nowPlaying: NowPlaying? = nil) {
+        self.idle = idle
+        self.nowPlaying = nowPlaying
+    }
+
+    /// What the player reports now; nil when nothing is playing or it could not be read.
+    public mutating func playback(_ nowPlaying: NowPlaying?) {
+        self.nowPlaying = nowPlaying
+    }
 
     public mutating func pointer(overPanel: Bool, at now: Double) {
         time(passesTo: now)

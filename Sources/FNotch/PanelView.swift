@@ -18,7 +18,7 @@ struct PanelView: View {
             shape.fill(AppSettings.shared.style == .solid ? AnyShapeStyle(.black) : AnyShapeStyle(translucent))
             // Removed while closed, so its animations cost nothing.
             if open {
-                IdleView(showsClock: model.showsClock, showsWave: model.showsWave)
+                PanelContentView(model: model)
                     .padding(.top, model.notchSize.height)
                     .frame(width: PanelGeometry.openSize.width, height: PanelGeometry.openSize.height)
                     .transition(.opacity)

@@ -73,6 +73,62 @@ private func openPanel() -> PanelBehavior {
     #expect(panel.nextChange == nil)
 }
 
+// MARK: What the open Panel shows
+
+private let song = NowPlaying(title: "Thirteen", artist: "Big Star", isPlaying: true)
+
+@Test func panelShowsTheIdleViewWhenNothingIsPlaying() {
+    let panel = PanelBehavior()
+    #expect(panel.content == .idle)
+}
+
+@Test func panelShowsWhatIsPlaying() {
+    var panel = PanelBehavior()
+    panel.playback(song)
+    #expect(panel.content == .nowPlaying(song))
+}
+
+@Test func panelReturnsToTheIdleViewWhenPlaybackEnds() {
+    var panel = PanelBehavior()
+    panel.playback(song)
+    panel.playback(nil)
+    #expect(panel.content == .idle)
+}
+
+@Test func panelFollowsTheTrackWhenItChanges() {
+    var panel = PanelBehavior()
+    panel.playback(song)
+    let next = NowPlaying(title: "Good Vibrations", artist: "The Beach Boys")
+    panel.playback(next)
+    #expect(panel.content == .nowPlaying(next))
+}
+
+@Test func openingAndClosingDoesNotChangeWhatIsShown() {
+    var panel = openPanel()
+    panel.playback(song)
+    panel.pointer(overPanel: false, at: 1)
+    panel.time(passesTo: 1.3)
+    #expect(!panel.isOpen)
+    #expect(panel.content == .nowPlaying(song))
+}
+
+// MARK: Adapter restarts
+
+@Test func anAdapterThatKeepsFailingIsRetriedAFewTimesThenLeftAlone() {
+    var policy = AdapterRestartPolicy()
+    #expect(policy.adapterExited(afterRunning: 0.1) == 5)
+    #expect(policy.adapterExited(afterRunning: 0.1) == 30)
+    #expect(policy.adapterExited(afterRunning: 0.1) == nil)
+    #expect(policy.adapterExited(afterRunning: 0.1) == nil)
+}
+
+@Test func anAdapterThatRanForAWhileGetsAFreshStart() {
+    var policy = AdapterRestartPolicy()
+    _ = policy.adapterExited(afterRunning: 0.1)
+    _ = policy.adapterExited(afterRunning: 0.1)
+    #expect(policy.adapterExited(afterRunning: 3600) == 5)
+}
+
 @Test func idleViewShowsClockAndWaveByDefault() {
     let panel = PanelBehavior()
     #expect(panel.showsClock)
