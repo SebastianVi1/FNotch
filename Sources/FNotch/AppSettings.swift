@@ -10,6 +10,14 @@ final class AppSettings {
         didSet { values.save(to: .standard) }
     }
 
+    /// True while a size slider is being dragged; never saved.
+    var isResizingPanel = false
+
+    var panelSize: CGSize {
+        get { values.panelSize }
+        set { values.panelSize = newValue }
+    }
+
     var idle: IdleChoice {
         get { values.idle }
         set { values.idle = newValue }

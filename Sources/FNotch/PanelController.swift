@@ -6,6 +6,8 @@ import SwiftUI
 final class PanelModel {
     var isOpen = false
     var notchSize = CGSize.zero
+    /// Size of the open Panel, as chosen in Settings.
+    var panelSize = PanelGeometry.defaultOpenSize
     var content = PanelContent.idle
     /// The decoded album art for `content`; nil when there is none or it cannot be read.
     var artwork: NSImage?
@@ -28,8 +30,8 @@ private final class FirstClickHostingView<Content: View>: NSHostingView<Content>
 
 /// Owns the window around the Notch and decides when the Panel opens and closes.
 ///
-/// The window always has the open size and never resizes; only the shape inside it
-/// animates. While closed it ignores the mouse, so it never blocks clicks.
+/// The window always has the open size and resizes only when the user changes that size in
+/// Settings; otherwise only the shape inside it animates. While closed it ignores the mouse, so it never blocks clicks.
 @MainActor
 final class PanelController {
     private let model = PanelModel()
@@ -59,6 +61,7 @@ final class PanelController {
         placeOnBuiltInScreen()
         observeAppearance()
         observeMusicPlayer()
+        observePanelSize()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -144,6 +147,19 @@ final class PanelController {
         assign(\.idle, idle)
     }
 
+    /// Resizes the Panel as its size changes in Settings, and holds it open meanwhile.
+    private func observePanelSize() {
+        let (_, resizing) = withObservationTracking {
+            (AppSettings.shared.panelSize, AppSettings.shared.isResizingPanel)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observePanelSize() }
+        }
+        placeOnBuiltInScreen()
+        guard behavior.heldOpen != resizing else { return }
+        behavior.heldOpen = resizing
+        evaluatePointer()
+    }
+
     private func placeOnBuiltInScreen() {
         let builtIn = NSScreen.screens.first { screen in
             let key = NSDeviceDescriptionKey("NSScreenNumber")
@@ -162,13 +178,17 @@ final class PanelController {
             notchSize = CGSize(width: screen.frame.width - left.width - right.width,
                                height: screen.safeAreaInsets.top)
         }
-        let new = PanelGeometry(screen: screen.frame, notchSize: notchSize)
+        let new = PanelGeometry(screen: screen.frame, notchSize: notchSize,
+                                openSize: AppSettings.shared.panelSize)
         // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
         if new == geometry && window.isVisible { return }
 
+        // A new size alone leaves the Panel as it is; a new place closes it.
+        let onlyResized = new.notch == geometry?.notch && window.isVisible
         geometry = new
-        reset()
-        model.notchSize = notchSize
+        if !onlyResized { reset() }
+        assign(\.notchSize, notchSize)
+        assign(\.panelSize, new.open.size)
         window.setFrame(new.open, display: true)
         window.orderFrontRegardless()
         // The pointer may be resting on the new Notch without moving.

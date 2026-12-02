@@ -386,3 +386,18 @@ private let paused = NowPlaying(title: "Thirteen", artist: "Big Star", isPlaying
     #expect(panel.isOpen)
     #expect(panel.showsClock && !panel.showsWave)
 }
+
+@Test func resizingHoldsThePanelOpenAndLettingGoClosesIt() {
+    var panel = PanelBehavior()
+    panel.heldOpen = true
+    #expect(panel.isOpen)
+    panel.pointer(overPanel: false, at: 1)
+    panel.time(passesTo: 5)
+    panel.reset()
+    #expect(panel.isOpen)
+    panel.heldOpen = false
+    panel.pointer(overPanel: false, at: 6)
+    #expect(panel.isOpen)
+    panel.time(passesTo: 6.3)
+    #expect(!panel.isOpen)
+}
