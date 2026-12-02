@@ -150,3 +150,149 @@ private let song = NowPlaying(title: "Thirteen", artist: "Big Star", isPlaying: 
     panel.idle = .waveOnly
     #expect(panel.isOpen)
 }
+
+// MARK: Art and equalizer beside the closed Notch
+
+private let paused = NowPlaying(title: "Thirteen", artist: "Big Star", isPlaying: false)
+
+@Test func nothingShowsBesideTheNotchWhenNothingIsPlaying() {
+    var panel = PanelBehavior()
+    panel.time(passesTo: 1)
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func artAndEqualizerShowBesideTheClosedNotchWhilePlaying() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 1)
+    #expect(panel.showsBesideNotch)
+    panel.time(passesTo: 1000)
+    #expect(panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func theyStayForThreeSecondsAfterPausingThenGo() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 10)
+    panel.playback(paused, at: 20)
+    #expect(panel.showsBesideNotch)
+    #expect(panel.nextChange == 23)
+    panel.time(passesTo: 22.99)
+    #expect(panel.showsBesideNotch)
+    panel.time(passesTo: 23)
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func resumingWithinThreeSecondsKeepsThemAndForgetsTheDeadline() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 10)
+    panel.playback(paused, at: 20)
+    panel.playback(song, at: 22)
+    #expect(panel.nextChange == nil)
+    panel.time(passesTo: 30)
+    #expect(panel.showsBesideNotch)
+}
+
+@Test func reportsWhilePausedDoNotExtendTheThreeSeconds() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 10)
+    panel.playback(paused, at: 20)
+    panel.playback(paused, at: 22)
+    #expect(panel.nextChange == 23)
+}
+
+@Test func pausingAgainAfterResumingStartsANewThreeSeconds() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 10)
+    panel.playback(paused, at: 20)
+    panel.playback(song, at: 21)
+    panel.playback(paused, at: 30)
+    #expect(panel.nextChange == 33)
+}
+
+@Test func somethingAlreadyPausedWhenReadShowsNothing() {
+    var panel = PanelBehavior()
+    panel.playback(paused, at: 5)
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func theySkipTheWaitWhenTheSourceDisappears() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 10)
+    panel.playback(nil, at: 11)
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+    var other = PanelBehavior()
+    other.playback(song, at: 10)
+    other.playback(paused, at: 20)
+    other.playback(nil, at: 21)
+    #expect(!other.showsBesideNotch)
+    #expect(other.nextChange == nil)
+}
+
+@Test func theyAreNotShownBesideTheNotchWhileThePanelIsOpen() {
+    var panel = openPanel()
+    panel.playback(song, at: 1)
+    #expect(!panel.showsBesideNotch)
+    panel.pointer(overPanel: false, at: 2)
+    panel.time(passesTo: 2.3)
+    #expect(panel.showsBesideNotch)
+}
+
+@Test func pausingDuringAPendingHoverWakesForTheEarlierChangeFirst() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    panel.pointer(overPanel: true, at: 10)
+    panel.playback(paused, at: 10.05)
+    // The hover opens at 10.1, before the 3 s are up.
+    #expect(panel.nextChange == 10.1)
+    panel.time(passesTo: 10.1)
+    #expect(panel.isOpen)
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func theDeadlineIsStillDueWhenThePendingHoverEndsFirst() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    panel.pointer(overPanel: true, at: 10)
+    panel.playback(paused, at: 10.0625)
+    panel.pointer(overPanel: false, at: 10.0625)
+    #expect(panel.nextChange == 13.0625)
+    panel.time(passesTo: 13.0625)
+    #expect(!panel.showsBesideNotch)
+}
+
+@Test func closingAfterPausingShowsThemAgainUntilTheDeadline() {
+    var panel = openPanel()
+    panel.playback(song, at: 0)
+    panel.playback(paused, at: 1)
+    panel.pointer(overPanel: false, at: 1)
+    #expect(panel.nextChange == 1.3)
+    panel.time(passesTo: 1.3)
+    #expect(panel.showsBesideNotch)
+    #expect(panel.nextChange == 4)
+}
+
+@Test func aScreenResetClosesThePanelButKeepsWhatIsBesideTheNotch() {
+    var panel = openPanel()
+    panel.playback(song, at: 1)
+    panel.playback(paused, at: 2)
+    panel.pointer(overPanel: false, at: 2)
+    panel.reset()
+    #expect(!panel.isOpen)
+    #expect(panel.content == .nowPlaying(paused))
+    #expect(panel.showsBesideNotch)
+    #expect(panel.nextChange == 5)
+}
+
+@Test func aScreenResetKeepsThePlayingStateSoLaterPausingStillWaits() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 1)
+    panel.reset()
+    panel.playback(paused, at: 4)
+    #expect(panel.showsBesideNotch)
+    #expect(panel.nextChange == 7)
+}
