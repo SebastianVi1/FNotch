@@ -59,3 +59,16 @@ private func openPanel() -> PanelBehavior {
     panel.time(passesTo: 2.1)
     #expect(panel.nextChange == nil)
 }
+
+@Test func pointerMovingWhileOpeningKeepsTheScheduledTime() {
+    var panel = PanelBehavior()
+    panel.pointer(overPanel: true, at: 0)
+    panel.pointer(overPanel: true, at: 0.05)
+    #expect(panel.nextChange == 0.1)
+}
+
+@Test func nothingIsDueOnceTheOpenPanelHasThePointerOverIt() {
+    var panel = openPanel()
+    panel.pointer(overPanel: true, at: 0.5)
+    #expect(panel.nextChange == nil)
+}

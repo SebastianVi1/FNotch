@@ -19,6 +19,7 @@ final class PanelController {
     private var geometry: PanelGeometry?
     private var behavior = PanelBehavior()
     private var wake: Task<Void, Never>?
+    private var scheduledDue: Double?
     private var monitors: [Any] = []
 
     init() {
@@ -60,8 +61,7 @@ final class PanelController {
         }
         guard let screen = builtIn else {
             geometry = nil
-            behavior = PanelBehavior()
-            apply()
+            reset()
             window.orderOut(nil)
             return
         }
@@ -71,38 +71,59 @@ final class PanelController {
             notchSize = CGSize(width: screen.frame.width - left.width - right.width,
                                height: screen.safeAreaInsets.top)
         }
-        let geometry = PanelGeometry(screen: screen.frame, notchSize: notchSize)
-        self.geometry = geometry
+        let new = PanelGeometry(screen: screen.frame, notchSize: notchSize)
+        // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
+        if new == geometry && window.isVisible { return }
+
+        geometry = new
+        reset()
         model.notchSize = notchSize
-        window.setFrame(geometry.open, display: true)
+        window.setFrame(new.open, display: true)
         window.orderFrontRegardless()
+        // The pointer may be resting on the new Notch without moving.
+        evaluatePointer()
+    }
+
+    /// Closes the Panel and forgets any pending change.
+    private func reset() {
+        behavior = PanelBehavior()
+        apply()
     }
 
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
-    private func pointerMoved() {
+    private func evaluatePointer() {
         guard let geometry else { return }
         let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
         behavior.pointer(overPanel: hovering, at: now)
         apply()
     }
 
+    private func pointerMoved() { evaluatePointer() }
+
     /// Shows the behavior's result and sleeps until its next change; no polling.
+    /// Does nothing when neither the result nor the next change differs from last time,
+    /// so a stream of mouse moves costs only a rectangle test.
     private func apply() {
         setOpen(behavior.isOpen)
+        let due = behavior.nextChange
+        guard due != scheduledDue else { return }
         wake?.cancel()
         wake = nil
-        guard let due = behavior.nextChange else { return }
+        scheduledDue = due
+        guard let due else { return }
         wake = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, due - (self?.now ?? due))))
             guard !Task.isCancelled, let self else { return }
+            self.scheduledDue = nil
             self.behavior.time(passesTo: self.now)
-            self.apply()
+            // Re-check the pointer: it may be resting still after the Panel opened or closed.
+            self.evaluatePointer()
         }
     }
 
     private func setOpen(_ open: Bool) {
-        window.ignoresMouseEvents = !open
-        model.isOpen = open
+        if window.ignoresMouseEvents == open { window.ignoresMouseEvents = !open }
+        if model.isOpen != open { model.isOpen = open }
     }
 }
