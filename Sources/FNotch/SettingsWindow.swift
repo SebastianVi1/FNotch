@@ -1,5 +1,6 @@
 import AppKit
 import FNotchCore
+import ServiceManagement
 import SwiftUI
 
 /// Owns the Settings window. It is created the first time it is opened, not before.
@@ -17,6 +18,7 @@ final class SettingsWindow {
             new.center()
             window = new
         }
+        LaunchAtLogin.shared.refresh()
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }
@@ -24,6 +26,7 @@ final class SettingsWindow {
 
 struct SettingsView: View {
     @Bindable private var settings = AppSettings.shared
+    @Bindable private var launchAtLogin = LaunchAtLogin.shared
 
     var body: some View {
         Form {
@@ -37,6 +40,23 @@ struct SettingsView: View {
                 Text("Clock only").tag(IdleChoice.clockOnly)
                 Text("Wave only").tag(IdleChoice.waveOnly)
             }
+
+            Toggle("Launch at login", isOn: Binding(
+                get: { launchAtLogin.isOn },
+                set: { launchAtLogin.setOn($0) }
+            ))
+            if launchAtLogin.needsApproval {
+                Text("Approve FNotch in System Settings to launch it at login.")
+                    .font(.caption)
+                Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+            }
+            if let message = launchAtLogin.errorMessage {
+                Text(message).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .onAppear { launchAtLogin.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            launchAtLogin.refresh()
         }
         .padding(20)
         .frame(width: 320)
