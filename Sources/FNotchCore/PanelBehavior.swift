@@ -18,6 +18,16 @@ public struct PanelBehavior: Sendable {
     public var showsWave: Bool { idle.showsWave }
     private var pending: (opens: Bool, due: Double)?
 
+    /// Keeps the Panel open wherever the pointer is, while the user resizes it in Settings.
+    /// Letting go leaves it open until the pointer is seen elsewhere for the close delay.
+    public var heldOpen = false {
+        didSet {
+            guard heldOpen, !oldValue else { return }
+            isOpen = true
+            pending = nil
+        }
+    }
+
     /// Whether the music player is on. When off, playback reports are ignored, so the Panel
     /// shows the Idle view and nothing shows beside the closed Notch. Turning it off forgets
     /// what was playing (and the 3 s after pausing); turning it on shows nothing until the
@@ -88,12 +98,13 @@ public struct PanelBehavior: Sendable {
     /// Closes the Panel and forgets any pending open or close, as when the screen changes.
     /// What is playing, and the time left beside the Notch, are kept.
     public mutating func reset() {
-        isOpen = false
+        isOpen = heldOpen
         pending = nil
     }
 
     public mutating func pointer(overPanel: Bool, at now: Double) {
         time(passesTo: now)
+        if heldOpen { return }
         if overPanel == isOpen {
             pending = nil
         } else if pending == nil {

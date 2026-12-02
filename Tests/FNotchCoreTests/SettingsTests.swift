@@ -77,3 +77,25 @@ private func scratchDefaults() -> UserDefaults {
     #expect(!Style.solid.showsGlow)
     #expect(Style.translucent.showsGlow)
 }
+
+@Test func thePanelHasItsDefaultSizeWhenNothingWasChosen() {
+    #expect(Settings(loadingFrom: scratchDefaults()).panelSize == CGSize(width: 440, height: 190))
+}
+
+@Test func aChosenPanelSizeIsRememberedByTheNextLaunch() {
+    let defaults = scratchDefaults()
+    var settings = Settings(loadingFrom: defaults)
+    settings.panelSize = CGSize(width: 600, height: 300)
+    settings.save(to: defaults)
+    #expect(Settings(loadingFrom: defaults).panelSize == CGSize(width: 600, height: 300))
+}
+
+@Test func panelSizesOutsideTheRangeAreBroughtBackInside() {
+    var settings = Settings()
+    settings.panelSize = CGSize(width: 1, height: 9000)
+    #expect(settings.panelSize == CGSize(width: 400, height: 400))
+    let defaults = scratchDefaults()
+    defaults.set(9000.0, forKey: "panelWidth")
+    defaults.set(-5.0, forKey: "panelHeight")
+    #expect(Settings(loadingFrom: defaults).panelSize == CGSize(width: 800, height: 190))
+}
