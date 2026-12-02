@@ -72,3 +72,8 @@ private func scratchDefaults() -> UserDefaults {
     settings.save(to: defaults)
     #expect(Settings(loadingFrom: defaults).musicPlayer)
 }
+
+@Test func onlyTheTranslucentStyleHasColorInTheBackground() {
+    #expect(!Style.solid.showsGlow)
+    #expect(Style.translucent.showsGlow)
+}

@@ -4,6 +4,9 @@ import Foundation
 public enum Style: String, CaseIterable, Sendable {
     case solid
     case translucent
+
+    /// Solid is pure black, so only Translucent has color behind the Idle view.
+    public var showsGlow: Bool { self == .translucent }
 }
 
 /// What the Idle view shows.

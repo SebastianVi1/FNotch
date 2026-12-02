@@ -9,7 +9,7 @@ struct PanelContentView: View {
     var body: some View {
         switch model.content {
         case .idle:
-            IdleView(choice: model.idle)
+            IdleView(choice: model.idle, style: model.style)
         case .nowPlaying(let playing):
             NowPlayingView(nowPlaying: playing, artwork: model.artwork,
                            animatesProgress: model.animatesProgress, send: model.send)
