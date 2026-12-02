@@ -6,7 +6,9 @@ struct FNotchApp: App {
 
     var body: some Scene {
         MenuBarExtra("FNotch", systemImage: "rectangle.topthird.inset.filled") {
-            Button("Quit FNotch") { NSApp.terminate(nil) }
+            Button("Settings…") { SettingsWindow.shared.show() }
+                .keyboardShortcut(",")
+            Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
     }

@@ -15,13 +15,19 @@ struct PanelView: View {
                                            style: .continuous)
 
         ZStack(alignment: .top) {
-            shape.fill(.black)
+            shape.fill(AppSettings.shared.style == .solid ? AnyShapeStyle(.black) : AnyShapeStyle(translucent))
             // Removed while closed, so its animations cost nothing.
             if open {
                 IdleView()
                     .padding(.top, model.notchSize.height)
                     .frame(width: PanelGeometry.openSize.width, height: PanelGeometry.openSize.height)
                     .transition(.opacity)
+                Button { SettingsWindow.shared.show() } label: {
+                    Image(systemName: "gearshape.fill").foregroundStyle(.white.opacity(0.7)).padding(10)
+                }
+                .buttonStyle(.plain)
+                .frame(width: PanelGeometry.openSize.width, height: PanelGeometry.openSize.height,
+                       alignment: .bottomTrailing)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
@@ -35,5 +41,15 @@ struct PanelView: View {
                    value: open)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
+    }
+
+    /// Solid black beside the Notch, so the two read as one shape, then fading to see-through.
+    private var translucent: LinearGradient {
+        let solid = min(0.5, model.notchSize.height / PanelGeometry.openSize.height)
+        return LinearGradient(stops: [.init(color: .black, location: 0),
+                                      .init(color: .black, location: solid),
+                                      .init(color: .black.opacity(0.55), location: min(1, solid + 0.3)),
+                                      .init(color: .black.opacity(0.55), location: 1)],
+                              startPoint: .top, endPoint: .bottom)
     }
 }
