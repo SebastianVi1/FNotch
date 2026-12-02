@@ -35,6 +35,29 @@ final class NowPlayingMonitor {
         }
     }
 
+    /// Starts the adapter as if for the first time: earlier failures are forgotten.
+    func startFresh() {
+        policy = AdapterRestartPolicy()
+        start()
+    }
+
+    /// Stops the adapter without waiting: asks it to end, and kills it from a background
+    /// queue if it is still running a second later. Never blocks the main thread.
+    func stopWithoutWaiting() {
+        restart?.cancel()
+        restart = nil
+        generation += 1
+        guard let process = child else { publish(nil); return }
+        child = nil
+        if process.isRunning {
+            process.terminate()
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1) {
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            }
+        }
+        publish(nil)
+    }
+
     func start() {
         guard child == nil else { return }
         restart?.cancel()

@@ -17,6 +17,7 @@ public enum IdleChoice: String, CaseIterable, Sendable {
 public struct Settings: Equatable, Sendable {
     public var style = Style.solid
     public var idle = IdleChoice.clockAndWave
+    public var musicPlayer = true
 
     public init() {}
 
@@ -28,10 +29,14 @@ public struct Settings: Equatable, Sendable {
         if let raw = defaults.string(forKey: "idle"), let saved = IdleChoice(rawValue: raw) {
             idle = saved
         }
+        if defaults.object(forKey: "musicPlayer") is Bool {
+            musicPlayer = defaults.bool(forKey: "musicPlayer")
+        }
     }
 
     public func save(to defaults: UserDefaults) {
         defaults.set(style.rawValue, forKey: "style")
         defaults.set(idle.rawValue, forKey: "idle")
+        defaults.set(musicPlayer, forKey: "musicPlayer")
     }
 }

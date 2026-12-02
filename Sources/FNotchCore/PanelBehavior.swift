@@ -18,6 +18,18 @@ public struct PanelBehavior: Sendable {
     public var showsWave: Bool { idle != .clockOnly }
     private var pending: (opens: Bool, due: Double)?
 
+    /// Whether the music player is on. When off, playback reports are ignored, so the Panel
+    /// shows the Idle view and nothing shows beside the closed Notch. Turning it off forgets
+    /// what was playing (and the 3 s after pausing); turning it on shows nothing until the
+    /// next report.
+    public var musicPlayerOn = true {
+        didSet {
+            guard musicPlayerOn != oldValue, !musicPlayerOn else { return }
+            nowPlaying = nil
+            hideAt = nil
+        }
+    }
+
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? {
@@ -62,6 +74,7 @@ public struct PanelBehavior: Sendable {
     /// `now` defaults to the latest time the behavior knows.
     public mutating func playback(_ nowPlaying: NowPlaying?, at now: Double? = nil) {
         if let now { clock = max(clock, now) }
+        guard musicPlayerOn else { return }
         let wasPlaying = self.nowPlaying?.isPlaying == true
         switch nowPlaying?.isPlaying {
         case true?: hideAt = nil

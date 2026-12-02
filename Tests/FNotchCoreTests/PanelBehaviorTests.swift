@@ -296,3 +296,93 @@ private let paused = NowPlaying(title: "Thirteen", artist: "Big Star", isPlaying
     #expect(panel.showsBesideNotch)
     #expect(panel.nextChange == 7)
 }
+
+// MARK: Music player off
+
+@Test func theMusicPlayerIsOnByDefault() {
+    #expect(PanelBehavior().musicPlayerOn)
+}
+
+@Test func withTheMusicPlayerOffThePanelShowsTheIdleViewWhileSomethingPlays() {
+    var panel = PanelBehavior()
+    panel.musicPlayerOn = false
+    panel.playback(song, at: 0)
+    #expect(panel.content == .idle)
+    #expect(!panel.showsBesideNotch)
+    #expect(!panel.animatesProgress)
+}
+
+@Test func turningTheMusicPlayerOffWhilePlayingShowsTheIdleViewAtOnce() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    #expect(panel.showsBesideNotch)
+    panel.musicPlayerOn = false
+    #expect(panel.content == .idle)
+    #expect(!panel.showsBesideNotch)
+}
+
+@Test func turningTheMusicPlayerOffWhilePlayingWhenOpenStopsTheProgressBar() {
+    var panel = openPanel()
+    panel.playback(song, at: 1)
+    #expect(panel.animatesProgress)
+    panel.musicPlayerOn = false
+    #expect(panel.content == .idle)
+    #expect(!panel.animatesProgress)
+    #expect(panel.isOpen)
+}
+
+@Test func turningTheMusicPlayerOffDuringTheThreeSecondsAfterPausingHidesThemAndSchedulesNothing() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    panel.playback(paused, at: 10)
+    panel.time(passesTo: 11)
+    #expect(panel.showsBesideNotch)
+    panel.musicPlayerOn = false
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func lateUpdatesAfterTurningTheMusicPlayerOffDoNotShow() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    panel.musicPlayerOn = false
+    panel.playback(song, at: 1)
+    panel.playback(paused, at: 2)
+    panel.playback(song, at: 3)
+    #expect(panel.content == .idle)
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func turningTheMusicPlayerBackOnShowsNothingUntilTheNextReport() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    panel.musicPlayerOn = false
+    panel.playback(song, at: 1)
+    panel.musicPlayerOn = true
+    #expect(panel.content == .idle)
+    #expect(!panel.showsBesideNotch)
+    panel.playback(song, at: 2)
+    #expect(panel.content == .nowPlaying(song))
+    #expect(panel.showsBesideNotch)
+}
+
+@Test func turningTheMusicPlayerBackOnWithinThreeSecondsOfPausingDoesNotBringBackTheOldLinger() {
+    var panel = PanelBehavior()
+    panel.playback(song, at: 0)
+    panel.playback(paused, at: 10)
+    panel.musicPlayerOn = false
+    panel.time(passesTo: 11)
+    panel.musicPlayerOn = true
+    #expect(!panel.showsBesideNotch)
+    #expect(panel.nextChange == nil)
+}
+
+@Test func turningTheMusicPlayerOffKeepsThePanelBehaviorOtherwiseUnchanged() {
+    var panel = PanelBehavior(idle: .clockOnly)
+    panel.musicPlayerOn = false
+    panel.pointer(overPanel: true, at: 0)
+    panel.time(passesTo: 0.1)
+    #expect(panel.isOpen)
+    #expect(panel.showsClock && !panel.showsWave)
+}
