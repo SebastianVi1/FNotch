@@ -15,7 +15,7 @@ struct PanelView: View {
                                            style: .continuous)
 
         ZStack(alignment: .top) {
-            shape.fill(model.style == .solid ? AnyShapeStyle(.black) : AnyShapeStyle(translucent))
+            shape.fill(model.style == .translucent ? AnyShapeStyle(translucent) : AnyShapeStyle(.black))
             // Removed while closed, so its animations cost nothing.
             if open {
                 PanelContentView(model: model)
@@ -58,6 +58,7 @@ struct PanelView: View {
                 let side = max(16, model.notchSize.height - 12)
                 HStack(spacing: 0) {
                     BesideArt(image: model.artwork, side: side)
+                        .grayscale(model.style.showsColor ? 0 : 1)
                     Spacer(minLength: model.notchSize.width)
                     EqualizerView(animating: !reduceMotion && model.isPlaying)
                         .frame(width: side, height: side)

@@ -99,3 +99,20 @@ private func scratchDefaults() -> UserDefaults {
     defaults.set(-5.0, forKey: "panelHeight")
     #expect(Settings(loadingFrom: defaults).panelSize == CGSize(width: 800, height: 190))
 }
+
+@Test func onlyBlackAndWhiteDropsColorAndItsBackgroundIsBlackToo() {
+    #expect(Style.solid.showsColor)
+    #expect(Style.translucent.showsColor)
+    #expect(!Style.blackAndWhite.showsColor)
+    #expect(!Style.blackAndWhite.showsGlow)
+}
+
+@Test func everyStyleIsRememberedByTheNextLaunch() {
+    let defaults = scratchDefaults()
+    for style in Style.allCases {
+        var settings = Settings()
+        settings.style = style
+        settings.save(to: defaults)
+        #expect(Settings(loadingFrom: defaults).style == style)
+    }
+}

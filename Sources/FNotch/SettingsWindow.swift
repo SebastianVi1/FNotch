@@ -33,6 +33,7 @@ struct SettingsView: View {
             Picker("Style", selection: $settings.style) {
                 Text("Solid").tag(Style.solid)
                 Text("Translucent").tag(Style.translucent)
+                Text("Black and white").tag(Style.blackAndWhite)
             }
             .pickerStyle(.segmented)
             Picker("Idle view", selection: $settings.idle) {
@@ -64,7 +65,7 @@ struct SettingsView: View {
             launchAtLogin.refresh()
         }
         .padding(20)
-        .frame(width: 360)
+        .frame(width: 400)
     }
 
     /// A bar that resizes the Panel; the Panel stays open while it is dragged.

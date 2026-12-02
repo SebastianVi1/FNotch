@@ -11,7 +11,7 @@ struct PanelContentView: View {
         case .idle:
             IdleView(choice: model.idle, style: model.style)
         case .nowPlaying(let playing):
-            NowPlayingView(nowPlaying: playing, artwork: model.artwork,
+            NowPlayingView(nowPlaying: playing, artwork: model.artwork, style: model.style,
                            animatesProgress: model.animatesProgress, send: model.send)
         }
     }
@@ -24,12 +24,14 @@ let gearClearance: CGFloat = 52
 struct NowPlayingView: View {
     let nowPlaying: NowPlaying
     let artwork: NSImage?
+    let style: Style
     let animatesProgress: Bool
     let send: (PlaybackCommand) -> Void
 
     var body: some View {
         HStack(spacing: 20) {
             Artwork(image: artwork)
+                .grayscale(style.showsColor ? 0 : 1)
             // Two title lines, artist, controls and bar come to about 120 pt, which fits the
             // 150 pt left under a 40 pt Notch with room to spare.
             VStack(alignment: .leading, spacing: 4) {

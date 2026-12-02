@@ -5,9 +5,13 @@ import Foundation
 public enum Style: String, CaseIterable, Sendable {
     case solid
     case translucent
+    case blackAndWhite
 
-    /// Solid is pure black, so only Translucent has color behind the Idle view.
+    /// The others are pure black, so only Translucent has color behind the Idle view.
     public var showsGlow: Bool { self == .translucent }
+
+    /// Whether the wave and album art keep their colors.
+    public var showsColor: Bool { self != .blackAndWhite }
 }
 
 /// What the Idle view shows.
