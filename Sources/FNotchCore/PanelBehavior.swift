@@ -14,8 +14,8 @@ public struct PanelBehavior: Sendable {
     public private(set) var isOpen = false
     /// What the user chose the Idle view to show.
     public var idle = IdleChoice.clockAndWave
-    public var showsClock: Bool { idle != .waveOnly }
-    public var showsWave: Bool { idle != .clockOnly }
+    public var showsClock: Bool { idle.showsClock }
+    public var showsWave: Bool { idle.showsWave }
     private var pending: (opens: Bool, due: Double)?
 
     /// Whether the music player is on. When off, playback reports are ignored, so the Panel

@@ -41,15 +41,20 @@ final class NowPlayingMonitor {
         start()
     }
 
-    /// Stops the adapter without waiting: asks it to end, and kills it from a background
-    /// queue if it is still running a second later. Never blocks the main thread.
-    func stopWithoutWaiting() {
+    /// Forgets the running child and everything scheduled for it, and returns the child.
+    private func detachChild() -> Process? {
         restart?.cancel()
         restart = nil
         generation += 1
-        guard let process = child else { publish(nil); return }
+        let process = child
         child = nil
-        if process.isRunning {
+        return process
+    }
+
+    /// Stops the adapter without waiting: asks it to end, and kills it from a background
+    /// queue if it is still running a second later. Never blocks the main thread.
+    func stopWithoutWaiting() {
+        if let process = detachChild(), process.isRunning {
             process.terminate()
             DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1) {
                 if process.isRunning { kill(process.processIdentifier, SIGKILL) }
@@ -68,14 +73,11 @@ final class NowPlayingMonitor {
         }
         Self.terminateOrphans(matching: script.path)
 
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = [script.path, framework.path, "stream", "--micros", "--debounce=100"]
-        process.qualityOfService = .utility
+        let process = AdapterProcess.perl(
+            arguments: [script.path, framework.path, "stream", "--micros", "--debounce=100"],
+            qualityOfService: .utility)
         let output = Pipe()
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
         do {
             try process.run()
         } catch {
@@ -85,7 +87,7 @@ final class NowPlayingMonitor {
         }
         child = process
         generation += 1
-        let mine = generation
+        let runGeneration = generation
         let startedAt = ProcessInfo.processInfo.systemUptime
         let reader = output.fileHandleForReading
 
@@ -99,23 +101,18 @@ final class NowPlayingMonitor {
                 if stream.nowPlaying != last {
                     last = stream.nowPlaying
                     let value = last
-                    Task { @MainActor in self?.received(value, from: mine) }
+                    Task { @MainActor in self?.received(value, from: runGeneration) }
                 }
             }
             process.waitUntilExit()
             let ran = ProcessInfo.processInfo.systemUptime - startedAt
-            Task { @MainActor in self?.exited(generation: mine, afterRunning: ran) }
+            Task { @MainActor in self?.exited(generation: runGeneration, afterRunning: ran) }
         }
     }
 
     /// Stops the adapter and waits briefly for it to exit; kills it if it does not.
     func stop() {
-        restart?.cancel()
-        restart = nil
-        generation += 1
-        guard let process = child else { return }
-        child = nil
-        if process.isRunning {
+        if let process = detachChild(), process.isRunning {
             process.terminate()
             let deadline = Date().addingTimeInterval(1)
             while process.isRunning && Date() < deadline { usleep(10_000) }
@@ -124,13 +121,13 @@ final class NowPlayingMonitor {
         publish(nil)
     }
 
-    private func received(_ value: NowPlaying?, from mine: Int) {
-        guard mine == generation else { return }
+    private func received(_ value: NowPlaying?, from runGeneration: Int) {
+        guard runGeneration == generation else { return }
         publish(value)
     }
 
-    private func exited(generation mine: Int, afterRunning seconds: Double) {
-        guard mine == generation else { return }
+    private func exited(generation exitedGeneration: Int, afterRunning seconds: Double) {
+        guard exitedGeneration == generation else { return }
         child = nil
         publish(nil)
         scheduleRestart(afterRunning: seconds)
@@ -162,21 +159,23 @@ final class NowPlayingMonitor {
 
     /// An app that was killed outright cannot stop its child. Adapters left behind by such an
     /// app (parent is launchd) and running our script are ended before starting a new one.
-    private static func terminateOrphans(matching scriptPath: String) {
-        let list = Process()
-        list.executableURL = URL(fileURLWithPath: "/bin/ps")
-        list.arguments = ["-axo", "pid=,ppid=,command="]
-        let pipe = Pipe()
-        list.standardOutput = pipe
-        list.standardError = FileHandle.nullDevice
-        guard (try? list.run()) != nil else { return }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        list.waitUntilExit()
-        for row in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-            let parts = row.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-            guard parts.count == 3, parts[1] == "1", parts[2].contains(scriptPath),
-                  parts[2].contains(" stream"), let pid = Int32(parts[0]) else { continue }
-            kill(pid, SIGTERM)
+    /// Runs off the main thread. Only processes whose parent is already launchd are ended,
+    /// so a child started meanwhile (by a restart or a stop/start toggle) is never touched.
+    private nonisolated static func terminateOrphans(matching scriptPath: String) {
+        DispatchQueue.global(qos: .utility).async {
+            let list = Process()
+            list.executableURL = URL(fileURLWithPath: "/bin/ps")
+            list.arguments = ["-axo", "pid=,ppid=,command="]
+            let pipe = Pipe()
+            list.standardOutput = pipe
+            list.standardError = FileHandle.nullDevice
+            guard (try? list.run()) != nil else { return }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            list.waitUntilExit()
+            let output = String(decoding: data, as: UTF8.self)
+            for pid in AdapterOrphans.pids(inProcessList: output, runningScript: scriptPath) {
+                kill(pid, SIGTERM)
+            }
         }
     }
 }

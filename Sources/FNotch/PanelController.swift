@@ -13,8 +13,8 @@ final class PanelModel {
     var showsBesideNotch = false
     /// Whether sound is playing right now; the equalizer is still when it is not.
     var isPlaying = false
-    var showsClock = true
-    var showsWave = true
+    var idle = IdleChoice.clockAndWave
+    var style = Style.solid
     /// True only while the Panel is open and the track plays; the progress bar moves then.
     var animatesProgress = false
     var send: (PlaybackCommand) -> Void = { _ in }
@@ -40,6 +40,8 @@ final class PanelController {
     private var scheduledDue: Double?
     private var monitors: [Any] = []
     private var nowPlayingMonitor: NowPlayingMonitor?
+    /// The artwork bytes `model.artwork` was decoded from.
+    private var shownArtwork: Data?
 
     init() {
         window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -55,7 +57,7 @@ final class PanelController {
 
         model.send = { PlaybackCommander.send($0) }
         placeOnBuiltInScreen()
-        observeIdleChoice()
+        observeAppearance()
         observeMusicPlayer()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -66,10 +68,10 @@ final class PanelController {
         // Event-driven hover detection: nothing runs unless the pointer moves.
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         let global = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+            MainActor.assumeIsolated { self?.evaluatePointer() }
         }
         let local = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+            MainActor.assumeIsolated { self?.evaluatePointer() }
             return event
         }
         monitors = [global, local].compactMap { $0 }
@@ -93,36 +95,53 @@ final class PanelController {
         } else {
             nowPlayingMonitor?.stopWithoutWaiting()
         }
-        model.content = behavior.content
-        model.animatesProgress = behavior.animatesProgress
-        model.isPlaying = false
-        model.artwork = nil
+        syncModel()
         apply()
     }
 
     private func playbackChanged(_ nowPlaying: NowPlaying?) {
-        let oldArtwork = behavior.nowPlaying?.artwork
+        let previous = behavior.nowPlaying
         behavior.playback(nowPlaying, at: now)
-        model.content = behavior.content
-        model.animatesProgress = behavior.animatesProgress
-        model.isPlaying = nowPlaying?.isPlaying == true
-        if nowPlaying?.artwork != oldArtwork {
-            model.artwork = nowPlaying?.artwork.flatMap { NSImage(data: $0) }
-        }
+        // A closed Panel shows nothing of the position; opening copies the latest to the model.
+        if !behavior.isOpen, let previous, let nowPlaying,
+           nowPlaying.differsFromOnlyInPosition(previous) { return }
+        syncModel()
         // PanelController only wakes when nextChange changes; the 3 s after pausing start here.
         apply()
     }
 
-    /// Hands the saved Idle view choice to the behavior now and after every change.
-    private func observeIdleChoice() {
-        let idle = withObservationTracking {
-            AppSettings.shared.idle
+    /// Copies what the behavior decided into the model the views draw. Assignments are
+    /// skipped when nothing changed, so views are only redrawn for real changes.
+    private func syncModel() {
+        assign(\.isOpen, behavior.isOpen)
+        assign(\.idle, behavior.idle)
+        assign(\.content, behavior.content)
+        assign(\.isPlaying, behavior.nowPlaying?.isPlaying == true)
+        assign(\.animatesProgress, behavior.animatesProgress)
+        assign(\.showsBesideNotch, behavior.showsBesideNotch)
+        let artwork = behavior.nowPlaying?.artwork
+        if artwork != shownArtwork {
+            shownArtwork = artwork
+            model.artwork = artwork.flatMap { NSImage(data: $0) }
+        }
+    }
+
+    private func assign<Value: Equatable>(_ path: ReferenceWritableKeyPath<PanelModel, Value>,
+                                          _ value: Value) {
+        if model[keyPath: path] != value { model[keyPath: path] = value }
+    }
+
+    /// Hands the saved Idle view choice to the behavior, and the Style to the model, now and
+    /// after every change.
+    private func observeAppearance() {
+        let (idle, style) = withObservationTracking {
+            (AppSettings.shared.idle, AppSettings.shared.style)
         } onChange: { [weak self] in
-            Task { @MainActor in self?.observeIdleChoice() }
+            Task { @MainActor in self?.observeAppearance() }
         }
         behavior.idle = idle
-        model.showsClock = behavior.showsClock
-        model.showsWave = behavior.showsWave
+        model.style = style
+        assign(\.idle, idle)
     }
 
     private func placeOnBuiltInScreen() {
@@ -164,22 +183,26 @@ final class PanelController {
 
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
+    /// Looks at the pointer, or only lets time pass when there is no geometry (no built-in
+    /// screen), so a wake still reaches `apply()` and the state never goes stale.
     private func evaluatePointer() {
-        guard let geometry else { return }
-        let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
-        behavior.pointer(overPanel: hovering, at: now)
+        if let geometry {
+            let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
+            behavior.pointer(overPanel: hovering, at: now)
+        } else {
+            behavior.time(passesTo: now)
+        }
         apply()
     }
-
-    private func pointerMoved() { evaluatePointer() }
 
     /// Shows the behavior's result and sleeps until its next change; no polling.
     /// Does nothing when neither the result nor the next change differs from last time,
     /// so a stream of mouse moves costs only a rectangle test.
     private func apply() {
-        setOpen(behavior.isOpen)
-        if model.showsBesideNotch != behavior.showsBesideNotch {
-            model.showsBesideNotch = behavior.showsBesideNotch
+        if window.ignoresMouseEvents == behavior.isOpen { window.ignoresMouseEvents = !behavior.isOpen }
+        // Opening or closing is the moment the model catches up with what was skipped.
+        if model.isOpen != behavior.isOpen || model.showsBesideNotch != behavior.showsBesideNotch {
+            syncModel()
         }
         let due = behavior.nextChange
         guard due != scheduledDue else { return }
@@ -191,15 +214,8 @@ final class PanelController {
             try? await Task.sleep(for: .seconds(max(0, due - (self?.now ?? due))))
             guard !Task.isCancelled, let self else { return }
             self.scheduledDue = nil
-            self.behavior.time(passesTo: self.now)
             // Re-check the pointer: it may be resting still after the Panel opened or closed.
             self.evaluatePointer()
         }
-    }
-
-    private func setOpen(_ open: Bool) {
-        if window.ignoresMouseEvents == open { window.ignoresMouseEvents = !open }
-        if model.isOpen != open { model.isOpen = open }
-        if model.animatesProgress != behavior.animatesProgress { model.animatesProgress = behavior.animatesProgress }
     }
 }

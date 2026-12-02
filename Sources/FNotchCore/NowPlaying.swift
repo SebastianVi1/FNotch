@@ -25,6 +25,14 @@ public struct NowPlaying: Equatable, Sendable {
         self.bundleIdentifier = bundleIdentifier
     }
 
+    /// True when `other` is the same track in the same state and only the reported position
+    /// differs, which says nothing a closed Panel needs to show.
+    public func differsFromOnlyInPosition(_ other: NowPlaying) -> Bool {
+        var same = other
+        same.playhead = playhead
+        return same == self && other.playhead != playhead
+    }
+
     public var artistText: String { artist ?? Self.unknownArtist }
 
     /// Length of the track in seconds; nil when the player did not report a usable one.

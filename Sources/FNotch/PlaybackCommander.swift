@@ -13,13 +13,7 @@ enum PlaybackCommander {
 
     static func send(_ command: PlaybackCommand) {
         guard let arguments = commandLine(for: command) else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = arguments
-        process.qualityOfService = .userInitiated
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
+        let process = AdapterProcess.perl(arguments: arguments, qualityOfService: .userInitiated)
         try? process.run()
     }
 }

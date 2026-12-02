@@ -115,3 +115,17 @@ private let spotify = #"{"bundleIdentifier":"com.spotify.client","playing":true,
     #expect(stream.nowPlaying == NowPlaying(title: "Example Video", artist: "Example Artist",
                                             isPlaying: false, bundleIdentifier: "com.apple.WebKit.GPU"))
 }
+
+private func track(playing: Bool = true, title: String = "Thirteen", elapsed: Double = 1e6) -> NowPlaying {
+    NowPlaying(title: title, isPlaying: playing,
+               playhead: Playhead(durationMicros: 200e6, elapsedMicros: elapsed, stampMicros: 5e6, rate: 1))
+}
+
+@Test func aNewPositionAloneIsAPositionOnlyChange() {
+    #expect(track(elapsed: 2e6).differsFromOnlyInPosition(track(elapsed: 90e6)))
+}
+
+@Test func aPauseOrANewTrackIsNotAPositionOnlyChange() {
+    #expect(!track().differsFromOnlyInPosition(track(playing: false)))
+    #expect(!track().differsFromOnlyInPosition(track(title: "Another")))
+}
