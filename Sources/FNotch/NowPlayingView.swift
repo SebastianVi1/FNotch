@@ -9,13 +9,16 @@ struct PanelContentView: View {
     var body: some View {
         switch model.content {
         case .idle:
-            IdleView(showsClock: model.showsClock, showsWave: model.showsWave)
+            IdleView(choice: model.idle)
         case .nowPlaying(let playing):
             NowPlayingView(nowPlaying: playing, artwork: model.artwork,
                            animatesProgress: model.animatesProgress, send: model.send)
         }
     }
 }
+
+/// Width kept free at the right edge for the gear button (icon, its padding and a margin).
+let gearClearance: CGFloat = 52
 
 /// Album art on the left, title and artist beside it.
 struct NowPlayingView: View {
@@ -27,9 +30,11 @@ struct NowPlayingView: View {
     var body: some View {
         HStack(spacing: 20) {
             Artwork(image: artwork)
-            VStack(alignment: .leading, spacing: 6) {
+            // Two title lines, artist, controls and bar come to about 120 pt, which fits the
+            // 150 pt left under a 40 pt Notch with room to spare.
+            VStack(alignment: .leading, spacing: 4) {
                 Text(nowPlaying.title)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 Text(nowPlaying.artistText)
@@ -41,7 +46,9 @@ struct NowPlayingView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 30)
+        .padding(.leading, 30)
+        // Keeps the bar clear of the gear in the bottom right corner.
+        .padding(.trailing, gearClearance)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
     }

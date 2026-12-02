@@ -1,3 +1,4 @@
+import FNotchCore
 import SwiftUI
 
 private let coral = Color(red: 1, green: 0.54, blue: 0.40)
@@ -6,26 +7,25 @@ private let teal = Color(red: 0.18, green: 0.78, blue: 0.71)
 
 /// Clock and date on the left, resting wave on the right, over a drifting glow.
 struct IdleView: View {
-    let showsClock: Bool
-    let showsWave: Bool
+    let choice: IdleChoice
 
     var body: some View {
         HStack {
-            if showsClock {
-            TimelineView(.everyMinute) { context in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 44, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                    Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.75))
+            if choice.showsClock {
+                TimelineView(.everyMinute) { context in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(context.date, format: .dateTime.hour().minute())
+                            .font(.system(size: 44, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                        Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
                 }
             }
-            }
-            if showsClock && showsWave { Spacer() }
-            if showsWave { RestingWave() }
+            if choice.showsClock && choice.showsWave { Spacer() }
+            if choice.showsWave { RestingWave() }
         }
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
