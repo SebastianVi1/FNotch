@@ -6,6 +6,14 @@ import SwiftUI
 final class PanelModel {
     var isOpen = false
     var notchSize = CGSize.zero
+    var showsClock = true
+    var showsWave = true
+}
+
+/// The Panel is non-activating, so its first click must be accepted explicitly; this lets
+/// the gear work at once without FNotch taking focus from the other app.
+private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// Owns the window around the Notch and decides when the Panel opens and closes.
@@ -32,9 +40,10 @@ final class PanelController {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        window.contentView = NSHostingView(rootView: PanelView(model: model))
+        window.contentView = FirstClickHostingView(rootView: PanelView(model: model))
 
         placeOnBuiltInScreen()
+        observeIdleChoice()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -51,6 +60,18 @@ final class PanelController {
             return event
         }
         monitors = [global, local].compactMap { $0 }
+    }
+
+    /// Hands the saved Idle view choice to the behavior now and after every change.
+    private func observeIdleChoice() {
+        let idle = withObservationTracking {
+            AppSettings.shared.idle
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeIdleChoice() }
+        }
+        behavior.idle = idle
+        model.showsClock = behavior.showsClock
+        model.showsWave = behavior.showsWave
     }
 
     private func placeOnBuiltInScreen() {
@@ -86,7 +107,7 @@ final class PanelController {
 
     /// Closes the Panel and forgets any pending change.
     private func reset() {
-        behavior = PanelBehavior()
+        behavior = PanelBehavior(idle: behavior.idle)
         apply()
     }
 

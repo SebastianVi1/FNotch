@@ -6,8 +6,12 @@ private let teal = Color(red: 0.18, green: 0.78, blue: 0.71)
 
 /// Clock and date on the left, resting wave on the right, over a drifting glow.
 struct IdleView: View {
+    let showsClock: Bool
+    let showsWave: Bool
+
     var body: some View {
         HStack {
+            if showsClock {
             TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 0) {
                     Text(context.date, format: .dateTime.hour().minute())
@@ -19,8 +23,9 @@ struct IdleView: View {
                         .foregroundStyle(.white.opacity(0.75))
                 }
             }
-            Spacer()
-            RestingWave()
+            }
+            if showsClock && showsWave { Spacer() }
+            if showsWave { RestingWave() }
         }
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

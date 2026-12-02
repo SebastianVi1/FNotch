@@ -37,3 +37,23 @@ private func scratchDefaults() -> UserDefaults {
     defaults.set("frosted-glass-2", forKey: "style")
     #expect(Settings(loadingFrom: defaults).style == .solid)
 }
+
+@Test func idleViewShowsClockAndWaveWhenNothingWasChosen() {
+    #expect(Settings(loadingFrom: scratchDefaults()).idle == .clockAndWave)
+}
+
+@Test func chosenIdleViewIsRememberedByTheNextLaunch() {
+    let defaults = scratchDefaults()
+    for choice in IdleChoice.allCases {
+        var settings = Settings(loadingFrom: defaults)
+        settings.idle = choice
+        settings.save(to: defaults)
+        #expect(Settings(loadingFrom: defaults).idle == choice)
+    }
+}
+
+@Test func anUnreadableSavedIdleChoiceFallsBackToClockAndWave() {
+    let defaults = scratchDefaults()
+    defaults.set("disco", forKey: "idle")
+    #expect(Settings(loadingFrom: defaults).idle == .clockAndWave)
+}

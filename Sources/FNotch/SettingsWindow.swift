@@ -32,6 +32,11 @@ struct SettingsView: View {
                 Text("Translucent").tag(Style.translucent)
             }
             .pickerStyle(.segmented)
+            Picker("Idle view", selection: $settings.idle) {
+                Text("Clock and wave").tag(IdleChoice.clockAndWave)
+                Text("Clock only").tag(IdleChoice.clockOnly)
+                Text("Wave only").tag(IdleChoice.waveOnly)
+            }
         }
         .padding(20)
         .frame(width: 320)
