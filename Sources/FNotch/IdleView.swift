@@ -5,9 +5,11 @@ private let coral = Color(red: 1, green: 0.54, blue: 0.40)
 private let violet = Color(red: 0.49, green: 0.42, blue: 1)
 private let teal = Color(red: 0.18, green: 0.78, blue: 0.71)
 
-/// Clock and date on the left, resting wave on the right, over a drifting glow.
+/// Clock and date on the left, resting wave on the right. A drifting glow sits behind
+/// them in the Translucent Style; Solid stays pure black.
 struct IdleView: View {
     let choice: IdleChoice
+    let style: Style
 
     var body: some View {
         HStack {
@@ -29,7 +31,7 @@ struct IdleView: View {
         }
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Glow())
+        .background { if style.showsGlow { Glow() } }
     }
 }
 
