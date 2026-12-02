@@ -9,6 +9,10 @@ final class PanelModel {
     var content = PanelContent.idle
     /// The decoded album art for `content`; nil when there is none or it cannot be read.
     var artwork: NSImage?
+    /// Art and equalizer beside the closed Notch; decided by PanelBehavior.
+    var showsBesideNotch = false
+    /// Whether sound is playing right now; the equalizer is still when it is not.
+    var isPlaying = false
     var showsClock = true
     var showsWave = true
     /// True only while the Panel is open and the track plays; the progress bar moves then.
@@ -76,12 +80,15 @@ final class PanelController {
 
     private func playbackChanged(_ nowPlaying: NowPlaying?) {
         let oldArtwork = behavior.nowPlaying?.artwork
-        behavior.playback(nowPlaying)
+        behavior.playback(nowPlaying, at: now)
         model.content = behavior.content
         model.animatesProgress = behavior.animatesProgress
+        model.isPlaying = nowPlaying?.isPlaying == true
         if nowPlaying?.artwork != oldArtwork {
             model.artwork = nowPlaying?.artwork.flatMap { NSImage(data: $0) }
         }
+        // PanelController only wakes when nextChange changes; the 3 s after pausing start here.
+        apply()
     }
 
     /// Hands the saved Idle view choice to the behavior now and after every change.
@@ -129,7 +136,7 @@ final class PanelController {
 
     /// Closes the Panel and forgets any pending change.
     private func reset() {
-        behavior = PanelBehavior(idle: behavior.idle, nowPlaying: behavior.nowPlaying)
+        behavior.reset()
         apply()
     }
 
@@ -149,6 +156,9 @@ final class PanelController {
     /// so a stream of mouse moves costs only a rectangle test.
     private func apply() {
         setOpen(behavior.isOpen)
+        if model.showsBesideNotch != behavior.showsBesideNotch {
+            model.showsBesideNotch = behavior.showsBesideNotch
+        }
         let due = behavior.nextChange
         guard due != scheduledDue else { return }
         wake?.cancel()
