@@ -11,9 +11,12 @@ public struct NowPlaying: Equatable, Sendable {
     public var artwork: Data?
     public var isPlaying: Bool
     public var bundleIdentifier: String?
+    /// Where the player was in the track, as last reported; nil when it did not say.
+    public var playhead: Playhead?
 
     public init(title: String, artist: String? = nil, album: String? = nil, artwork: Data? = nil,
-                isPlaying: Bool = true, bundleIdentifier: String? = nil) {
+                isPlaying: Bool = true, bundleIdentifier: String? = nil, playhead: Playhead? = nil) {
+        self.playhead = playhead
         self.title = title
         self.artist = artist
         self.album = album
@@ -23,6 +26,55 @@ public struct NowPlaying: Equatable, Sendable {
     }
 
     public var artistText: String { artist ?? Self.unknownArtist }
+
+    /// Length of the track in seconds; nil when the player did not report a usable one.
+    public var durationSeconds: Double? { playhead?.durationSeconds }
+
+    /// Seconds played at `now`: moving while playing, frozen while paused.
+    public func elapsedSeconds(at now: Date) -> Double? {
+        playhead?.elapsedSeconds(at: now, isPlaying: isPlaying)
+    }
+
+    /// How far into the track `now` is, from 0 to 1; nil when the length is unknown.
+    public func progress(at now: Date) -> Double? {
+        guard let duration = durationSeconds, let elapsed = elapsedSeconds(at: now) else { return nil }
+        return elapsed / duration
+    }
+}
+
+/// A position in the track, valid at a moment, so the bar can be drawn at any later time
+/// without asking the player again.
+public struct Playhead: Equatable, Sendable {
+    var durationMicros: Double
+    var elapsedMicros: Double
+    /// Unix epoch microseconds at which `elapsedMicros` was true.
+    var stampMicros: Double?
+    var rate: Double
+
+    public var durationSeconds: Double? { durationMicros > 0 ? durationMicros / 1e6 : nil }
+
+    func elapsedSeconds(at now: Date, isPlaying: Bool) -> Double? {
+        guard durationMicros > 0 else { return nil }
+        var elapsed = elapsedMicros
+        if isPlaying, let stampMicros {
+            elapsed += (now.timeIntervalSince1970 * 1e6 - stampMicros) * (rate > 0 ? rate : 1)
+        }
+        return min(max(elapsed, 0), durationMicros) / 1e6
+    }
+}
+
+/// What the buttons ask the player to do.
+public enum PlaybackCommand: Sendable {
+    case previous, togglePlayPause, next
+
+    /// The adapter's `send` command and the number it gives this action.
+    public var adapterArguments: [String] {
+        switch self {
+        case .previous: ["send", "5"]
+        case .togglePlayPause: ["send", "2"]
+        case .next: ["send", "4"]
+        }
+    }
 }
 
 /// Turns the bytes the adapter prints on stdout into what is playing.
@@ -89,6 +141,10 @@ public struct NowPlayingStream {
         var artwork: Data?
         var playing: Bool?
         var bundleIdentifier: String?
+        var durationMicros: Double?
+        var elapsedMicros: Double?
+        var stampMicros: Double?
+        var rate: Double?
 
         mutating func apply(_ payload: [String: Any]) {
             for (key, value) in payload {
@@ -97,6 +153,10 @@ public struct NowPlayingStream {
                 case "artist": artist = value as? String
                 case "album": album = value as? String
                 case "bundleIdentifier": bundleIdentifier = value as? String
+                case "durationMicros": durationMicros = (value as? NSNumber)?.doubleValue
+                case "elapsedTimeMicros": elapsedMicros = (value as? NSNumber)?.doubleValue
+                case "timestampEpochMicros": stampMicros = (value as? NSNumber)?.doubleValue
+                case "playbackRate": rate = (value as? NSNumber)?.doubleValue
                 case "playing": playing = value as? Bool
                 case "artworkData": artwork = (value as? String).flatMap { Data(base64Encoded: $0) }
                 default: break
@@ -108,7 +168,13 @@ public struct NowPlayingStream {
             guard let title = Self.present(title) else { return nil }
             return NowPlaying(title: title, artist: Self.present(artist), album: Self.present(album),
                               artwork: artwork, isPlaying: playing ?? false,
-                              bundleIdentifier: bundleIdentifier)
+                              bundleIdentifier: bundleIdentifier, playhead: playhead)
+        }
+
+        private var playhead: Playhead? {
+            guard let durationMicros, let elapsedMicros else { return nil }
+            return Playhead(durationMicros: durationMicros, elapsedMicros: elapsedMicros,
+                            stampMicros: stampMicros, rate: rate ?? 1)
         }
 
         private static func present(_ text: String?) -> String? {

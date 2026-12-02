@@ -11,6 +11,9 @@ final class PanelModel {
     var artwork: NSImage?
     var showsClock = true
     var showsWave = true
+    /// True only while the Panel is open and the track plays; the progress bar moves then.
+    var animatesProgress = false
+    var send: (PlaybackCommand) -> Void = { _ in }
 }
 
 /// The Panel is non-activating, so its first click must be accepted explicitly; this lets
@@ -46,6 +49,7 @@ final class PanelController {
         window.ignoresMouseEvents = true
         window.contentView = FirstClickHostingView(rootView: PanelView(model: model))
 
+        model.send = { PlaybackCommander.send($0) }
         placeOnBuiltInScreen()
         observeIdleChoice()
         NotificationCenter.default.addObserver(
@@ -74,6 +78,7 @@ final class PanelController {
         let oldArtwork = behavior.nowPlaying?.artwork
         behavior.playback(nowPlaying)
         model.content = behavior.content
+        model.animatesProgress = behavior.animatesProgress
         if nowPlaying?.artwork != oldArtwork {
             model.artwork = nowPlaying?.artwork.flatMap { NSImage(data: $0) }
         }
@@ -163,5 +168,6 @@ final class PanelController {
     private func setOpen(_ open: Bool) {
         if window.ignoresMouseEvents == open { window.ignoresMouseEvents = !open }
         if model.isOpen != open { model.isOpen = open }
+        if model.animatesProgress != behavior.animatesProgress { model.animatesProgress = behavior.animatesProgress }
     }
 }
