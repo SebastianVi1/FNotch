@@ -6,6 +6,24 @@ import SwiftUI
 final class PanelModel {
     var isOpen = false
     var notchSize = CGSize.zero
+    var content = PanelContent.idle
+    /// The decoded album art for `content`; nil when there is none or it cannot be read.
+    var artwork: NSImage?
+    /// Art and equalizer beside the closed Notch; decided by PanelBehavior.
+    var showsBesideNotch = false
+    /// Whether sound is playing right now; the equalizer is still when it is not.
+    var isPlaying = false
+    var idle = IdleChoice.clockAndWave
+    var style = Style.solid
+    /// True only while the Panel is open and the track plays; the progress bar moves then.
+    var animatesProgress = false
+    var send: (PlaybackCommand) -> Void = { _ in }
+}
+
+/// The Panel is non-activating, so its first click must be accepted explicitly; this lets
+/// the gear work at once without FNotch taking focus from the other app.
+private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// Owns the window around the Notch and decides when the Panel opens and closes.
@@ -14,14 +32,16 @@ final class PanelModel {
 /// animates. While closed it ignores the mouse, so it never blocks clicks.
 @MainActor
 final class PanelController {
-    private static let openDelay = Duration.milliseconds(100)
-    private static let closeDelay = Duration.milliseconds(300)
-
     private let model = PanelModel()
     private let window: NSPanel
     private var geometry: PanelGeometry?
-    private var pending: Task<Void, Never>?
+    private var behavior = PanelBehavior()
+    private var wake: Task<Void, Never>?
+    private var scheduledDue: Double?
     private var monitors: [Any] = []
+    private var nowPlayingMonitor: NowPlayingMonitor?
+    /// The artwork bytes `model.artwork` was decoded from.
+    private var shownArtwork: Data?
 
     init() {
         window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -33,9 +53,12 @@ final class PanelController {
         window.hasShadow = false
         window.hidesOnDeactivate = false
         window.ignoresMouseEvents = true
-        window.contentView = NSHostingView(rootView: PanelView(model: model))
+        window.contentView = FirstClickHostingView(rootView: PanelView(model: model))
 
+        model.send = { PlaybackCommander.send($0) }
         placeOnBuiltInScreen()
+        observeAppearance()
+        observeMusicPlayer()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -45,13 +68,80 @@ final class PanelController {
         // Event-driven hover detection: nothing runs unless the pointer moves.
         let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         let global = NSEvent.addGlobalMonitorForEvents(matching: events) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+            MainActor.assumeIsolated { self?.evaluatePointer() }
         }
         let local = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+            MainActor.assumeIsolated { self?.evaluatePointer() }
             return event
         }
         monitors = [global, local].compactMap { $0 }
+
+        let nowPlayingMonitor = NowPlayingMonitor { [weak self] in self?.playbackChanged($0) }
+        self.nowPlayingMonitor = nowPlayingMonitor
+        if behavior.musicPlayerOn { nowPlayingMonitor.startFresh() }
+    }
+
+    /// Follows the music player switch: off stops the adapter, on starts it afresh.
+    private func observeMusicPlayer() {
+        let on = withObservationTracking {
+            AppSettings.shared.musicPlayer
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeMusicPlayer() }
+        }
+        guard on != behavior.musicPlayerOn else { return }
+        behavior.musicPlayerOn = on
+        if on {
+            nowPlayingMonitor?.startFresh()
+        } else {
+            nowPlayingMonitor?.stopWithoutWaiting()
+        }
+        syncModel()
+        apply()
+    }
+
+    private func playbackChanged(_ nowPlaying: NowPlaying?) {
+        let previous = behavior.nowPlaying
+        behavior.playback(nowPlaying, at: now)
+        // A closed Panel shows nothing of the position; opening copies the latest to the model.
+        if !behavior.isOpen, let previous, let nowPlaying,
+           nowPlaying.differsFromOnlyInPosition(previous) { return }
+        syncModel()
+        // PanelController only wakes when nextChange changes; the 3 s after pausing start here.
+        apply()
+    }
+
+    /// Copies what the behavior decided into the model the views draw. Assignments are
+    /// skipped when nothing changed, so views are only redrawn for real changes.
+    private func syncModel() {
+        assign(\.isOpen, behavior.isOpen)
+        assign(\.idle, behavior.idle)
+        assign(\.content, behavior.content)
+        assign(\.isPlaying, behavior.nowPlaying?.isPlaying == true)
+        assign(\.animatesProgress, behavior.animatesProgress)
+        assign(\.showsBesideNotch, behavior.showsBesideNotch)
+        let artwork = behavior.nowPlaying?.artwork
+        if artwork != shownArtwork {
+            shownArtwork = artwork
+            model.artwork = artwork.flatMap { NSImage(data: $0) }
+        }
+    }
+
+    private func assign<Value: Equatable>(_ path: ReferenceWritableKeyPath<PanelModel, Value>,
+                                          _ value: Value) {
+        if model[keyPath: path] != value { model[keyPath: path] = value }
+    }
+
+    /// Hands the saved Idle view choice to the behavior, and the Style to the model, now and
+    /// after every change.
+    private func observeAppearance() {
+        let (idle, style) = withObservationTracking {
+            (AppSettings.shared.idle, AppSettings.shared.style)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeAppearance() }
+        }
+        behavior.idle = idle
+        model.style = style
+        assign(\.idle, idle)
     }
 
     private func placeOnBuiltInScreen() {
@@ -62,7 +152,7 @@ final class PanelController {
         }
         guard let screen = builtIn else {
             geometry = nil
-            setOpen(false)
+            reset()
             window.orderOut(nil)
             return
         }
@@ -72,36 +162,60 @@ final class PanelController {
             notchSize = CGSize(width: screen.frame.width - left.width - right.width,
                                height: screen.safeAreaInsets.top)
         }
-        let geometry = PanelGeometry(screen: screen.frame, notchSize: notchSize)
-        self.geometry = geometry
+        let new = PanelGeometry(screen: screen.frame, notchSize: notchSize)
+        // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
+        if new == geometry && window.isVisible { return }
+
+        geometry = new
+        reset()
         model.notchSize = notchSize
-        window.setFrame(geometry.open, display: true)
+        window.setFrame(new.open, display: true)
         window.orderFrontRegardless()
+        // The pointer may be resting on the new Notch without moving.
+        evaluatePointer()
     }
 
-    private func pointerMoved() {
-        guard let geometry else { return }
-        let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: model.isOpen)
-        guard hovering != model.isOpen else {
-            pending?.cancel()
-            pending = nil
-            return
-        }
-        guard pending == nil else { return }
-        pending = Task { [weak self] in
-            try? await Task.sleep(for: hovering ? Self.openDelay : Self.closeDelay)
-            guard !Task.isCancelled else { return }
-            self?.pending = nil
-            self?.setOpen(hovering)
-        }
+    /// Closes the Panel and forgets any pending change.
+    private func reset() {
+        behavior.reset()
+        apply()
     }
 
-    private func setOpen(_ open: Bool) {
-        if !open {
-            pending?.cancel()
-            pending = nil
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    /// Looks at the pointer, or only lets time pass when there is no geometry (no built-in
+    /// screen), so a wake still reaches `apply()` and the state never goes stale.
+    private func evaluatePointer() {
+        if let geometry {
+            let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
+            behavior.pointer(overPanel: hovering, at: now)
+        } else {
+            behavior.time(passesTo: now)
         }
-        window.ignoresMouseEvents = !open
-        model.isOpen = open
+        apply()
+    }
+
+    /// Shows the behavior's result and sleeps until its next change; no polling.
+    /// Does nothing when neither the result nor the next change differs from last time,
+    /// so a stream of mouse moves costs only a rectangle test.
+    private func apply() {
+        if window.ignoresMouseEvents == behavior.isOpen { window.ignoresMouseEvents = !behavior.isOpen }
+        // Opening or closing is the moment the model catches up with what was skipped.
+        if model.isOpen != behavior.isOpen || model.showsBesideNotch != behavior.showsBesideNotch {
+            syncModel()
+        }
+        let due = behavior.nextChange
+        guard due != scheduledDue else { return }
+        wake?.cancel()
+        wake = nil
+        scheduledDue = due
+        guard let due else { return }
+        wake = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due - (self?.now ?? due))))
+            guard !Task.isCancelled, let self else { return }
+            self.scheduledDue = nil
+            // Re-check the pointer: it may be resting still after the Panel opened or closed.
+            self.evaluatePointer()
+        }
     }
 }
