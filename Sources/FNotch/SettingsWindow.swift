@@ -33,6 +33,7 @@ struct SettingsView: View {
             Picker("Style", selection: $settings.style) {
                 Text("Solid").tag(Style.solid)
                 Text("Translucent").tag(Style.translucent)
+                Text("Black and white").tag(Style.blackAndWhite)
             }
             .pickerStyle(.segmented)
             Picker("Idle view", selection: $settings.idle) {
@@ -40,6 +41,9 @@ struct SettingsView: View {
                 Text("Clock only").tag(IdleChoice.clockOnly)
                 Text("Wave only").tag(IdleChoice.waveOnly)
             }
+
+            sizeSlider("X (width)", $settings.panelSize.width, in: PanelGeometry.widthRange)
+            sizeSlider("Y (height)", $settings.panelSize.height, in: PanelGeometry.heightRange)
 
             Toggle("Music player", isOn: $settings.musicPlayer)
 
@@ -61,6 +65,18 @@ struct SettingsView: View {
             launchAtLogin.refresh()
         }
         .padding(20)
-        .frame(width: 320)
+        .frame(width: 400)
+    }
+
+    /// A bar that resizes the Panel; the Panel stays open while it is dragged.
+    private func sizeSlider(_ title: String, _ value: Binding<CGFloat>,
+                            in range: ClosedRange<CGFloat>) -> some View {
+        LabeledContent(title) {
+            HStack {
+                Slider(value: value, in: range) { settings.isResizingPanel = $0 }
+                    .accessibilityLabel(title)
+                Text("\(Int(value.wrappedValue.rounded()))").monospacedDigit().frame(width: 36, alignment: .trailing)
+            }
+        }
     }
 }

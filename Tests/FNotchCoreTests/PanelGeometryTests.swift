@@ -21,3 +21,12 @@ private let geometry = PanelGeometry(screen: CGRect(x: 0, y: 0, width: 1512, hei
     #expect(!geometry.isHovering(below, isOpen: false))
     #expect(geometry.isHovering(below, isOpen: true))
 }
+
+@Test func aChosenSizeHangsFromTheTopCenterAndMovesTheHoverArea() {
+    let large = PanelGeometry(screen: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                              notchSize: CGSize(width: 185, height: 32),
+                              openSize: CGSize(width: 800, height: 400))
+    #expect(large.open == CGRect(x: 356, y: 582, width: 800, height: 400))
+    #expect(large.isHovering(CGPoint(x: 400, y: 600), isOpen: true))
+    #expect(large.notch == geometry.notch)
+}

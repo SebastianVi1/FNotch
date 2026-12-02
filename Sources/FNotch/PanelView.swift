@@ -9,24 +9,24 @@ struct PanelView: View {
         let open = model.isOpen
         // With Reduce Motion the shape never resizes; it only fades in and out.
         let drawnOpen = open || reduceMotion
-        let size = drawnOpen ? PanelGeometry.openSize : model.notchSize
+        let size = drawnOpen ? model.panelSize : model.notchSize
         let radius: CGFloat = drawnOpen ? 30 : 10
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius,
                                            style: .continuous)
 
         ZStack(alignment: .top) {
-            shape.fill(model.style == .solid ? AnyShapeStyle(.black) : AnyShapeStyle(translucent))
+            shape.fill(model.style == .translucent ? AnyShapeStyle(translucent) : AnyShapeStyle(.black))
             // Removed while closed, so its animations cost nothing.
             if open {
                 PanelContentView(model: model)
                     .padding(.top, model.notchSize.height)
-                    .frame(width: PanelGeometry.openSize.width, height: PanelGeometry.openSize.height)
+                    .frame(width: model.panelSize.width, height: model.panelSize.height)
                     .transition(.opacity)
                 Button { SettingsWindow.shared.show() } label: {
                     Image(systemName: "gearshape.fill").foregroundStyle(.white.opacity(0.7)).padding(10)
                 }
                 .buttonStyle(.plain)
-                .frame(width: PanelGeometry.openSize.width, height: PanelGeometry.openSize.height,
+                .frame(width: model.panelSize.width, height: model.panelSize.height,
                        alignment: .bottomTrailing)
             }
         }
@@ -58,6 +58,7 @@ struct PanelView: View {
                 let side = max(16, model.notchSize.height - 12)
                 HStack(spacing: 0) {
                     BesideArt(image: model.artwork, side: side)
+                        .grayscale(model.style.showsColor ? 0 : 1)
                     Spacer(minLength: model.notchSize.width)
                     EqualizerView(animating: !reduceMotion && model.isPlaying)
                         .frame(width: side, height: side)
@@ -75,7 +76,7 @@ struct PanelView: View {
 
     /// Solid black beside the Notch, so the two read as one shape, then fading to see-through.
     private var translucent: LinearGradient {
-        let solid = min(0.5, model.notchSize.height / PanelGeometry.openSize.height)
+        let solid = min(0.5, model.notchSize.height / model.panelSize.height)
         return LinearGradient(stops: [.init(color: .black, location: 0),
                                       .init(color: .black, location: solid),
                                       .init(color: .black.opacity(0.55), location: min(1, solid + 0.3)),

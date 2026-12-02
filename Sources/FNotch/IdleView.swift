@@ -5,9 +5,11 @@ private let coral = Color(red: 1, green: 0.54, blue: 0.40)
 private let violet = Color(red: 0.49, green: 0.42, blue: 1)
 private let teal = Color(red: 0.18, green: 0.78, blue: 0.71)
 
-/// Clock and date on the left, resting wave on the right, over a drifting glow.
+/// Clock and date on the left, resting wave on the right. A drifting glow sits behind
+/// them in the Translucent Style; the other Styles stay pure black.
 struct IdleView: View {
     let choice: IdleChoice
+    let style: Style
 
     var body: some View {
         HStack {
@@ -25,15 +27,16 @@ struct IdleView: View {
                 }
             }
             if choice.showsClock && choice.showsWave { Spacer() }
-            if choice.showsWave { RestingWave() }
+            if choice.showsWave { RestingWave(showsColor: style.showsColor) }
         }
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Glow())
+        .background { if style.showsGlow { Glow() } }
     }
 }
 
 private struct RestingWave: View {
+    let showsColor: Bool
     @State private var low = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let bars = 15
@@ -43,7 +46,8 @@ private struct RestingWave: View {
             ForEach(0..<bars, id: \.self) { index in
                 let arc = sin(.pi * (Double(index) + 0.5) / Double(bars))
                 Capsule()
-                    .fill(LinearGradient(colors: [coral, violet], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: showsColor ? [coral, violet] : [.white],
+                                         startPoint: .top, endPoint: .bottom))
                     .frame(width: 5, height: 10 + 38 * arc * (index.isMultiple(of: 2) ? 1 : 0.6))
                     .scaleEffect(y: low ? 0.4 : 1)
                     .animation(.easeInOut(duration: 1.2).repeatForever().delay(Double(index) * 0.13),

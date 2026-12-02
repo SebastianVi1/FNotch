@@ -13,7 +13,7 @@ The surface the app shows around the **Notch**, which opens when the pointer hov
 _Avoid_: Window, popup, drawer
 
 **Style**:
-The look of the open **Panel**: either Solid (opaque black) or Translucent (dark and see-through).
+The look of the **Panel**: Solid (opaque black), Translucent (dark and see-through) or Black and white (opaque black, with no color in what it shows).
 _Avoid_: Theme, skin, mode
 
 **Idle view**:
