@@ -41,6 +41,8 @@ struct SettingsView: View {
                 Text("Wave only").tag(IdleChoice.waveOnly)
             }
 
+            Toggle("Music player", isOn: $settings.musicPlayer)
+
             Toggle("Launch at login", isOn: Binding(
                 get: { launchAtLogin.isOn },
                 set: { launchAtLogin.setOn($0) }

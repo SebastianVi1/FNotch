@@ -57,3 +57,18 @@ private func scratchDefaults() -> UserDefaults {
     defaults.set("disco", forKey: "idle")
     #expect(Settings(loadingFrom: defaults).idle == .clockAndWave)
 }
+
+@Test func theMusicPlayerIsOnWhenNothingWasChosen() {
+    #expect(Settings(loadingFrom: scratchDefaults()).musicPlayer)
+}
+
+@Test func turningTheMusicPlayerOffIsRememberedByTheNextLaunch() {
+    let defaults = scratchDefaults()
+    var settings = Settings(loadingFrom: defaults)
+    settings.musicPlayer = false
+    settings.save(to: defaults)
+    #expect(!Settings(loadingFrom: defaults).musicPlayer)
+    settings.musicPlayer = true
+    settings.save(to: defaults)
+    #expect(Settings(loadingFrom: defaults).musicPlayer)
+}

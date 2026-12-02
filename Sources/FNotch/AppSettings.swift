@@ -19,4 +19,9 @@ final class AppSettings {
         get { values.style }
         set { values.style = newValue }
     }
+
+    var musicPlayer: Bool {
+        get { values.musicPlayer }
+        set { values.musicPlayer = newValue }
+    }
 }

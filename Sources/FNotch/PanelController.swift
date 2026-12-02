@@ -56,6 +56,7 @@ final class PanelController {
         model.send = { PlaybackCommander.send($0) }
         placeOnBuiltInScreen()
         observeIdleChoice()
+        observeMusicPlayer()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -75,7 +76,28 @@ final class PanelController {
 
         let nowPlayingMonitor = NowPlayingMonitor { [weak self] in self?.playbackChanged($0) }
         self.nowPlayingMonitor = nowPlayingMonitor
-        nowPlayingMonitor.start()
+        if behavior.musicPlayerOn { nowPlayingMonitor.startFresh() }
+    }
+
+    /// Follows the music player switch: off stops the adapter, on starts it afresh.
+    private func observeMusicPlayer() {
+        let on = withObservationTracking {
+            AppSettings.shared.musicPlayer
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeMusicPlayer() }
+        }
+        guard on != behavior.musicPlayerOn else { return }
+        behavior.musicPlayerOn = on
+        if on {
+            nowPlayingMonitor?.startFresh()
+        } else {
+            nowPlayingMonitor?.stopWithoutWaiting()
+        }
+        model.content = behavior.content
+        model.animatesProgress = behavior.animatesProgress
+        model.isPlaying = false
+        model.artwork = nil
+        apply()
     }
 
     private func playbackChanged(_ nowPlaying: NowPlaying?) {
