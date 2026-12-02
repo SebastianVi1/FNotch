@@ -47,7 +47,7 @@ final class NowPlayingMonitor {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-        process.arguments = [script.path, framework.path, "stream", "--debounce=100"]
+        process.arguments = [script.path, framework.path, "stream", "--micros", "--debounce=100"]
         process.qualityOfService = .utility
         let output = Pipe()
         process.standardOutput = output
@@ -128,7 +128,7 @@ final class NowPlayingMonitor {
         onChange(value)
     }
 
-    private static func adapterPaths() -> (script: URL, framework: URL)? {
+    static func adapterPaths() -> (script: URL, framework: URL)? {
         let bundle = Bundle.main
         guard let script = bundle.url(forResource: "mediaremote-adapter", withExtension: "pl"),
               let framework = bundle.privateFrameworksURL?

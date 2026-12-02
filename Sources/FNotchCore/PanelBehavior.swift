@@ -29,6 +29,9 @@ public struct PanelBehavior: Sendable {
 
     public private(set) var nowPlaying: NowPlaying?
 
+    /// The progress bar moves only while the Panel is open and the track plays.
+    public var animatesProgress: Bool { isOpen && nowPlaying?.isPlaying == true }
+
     public init(idle: IdleChoice = .clockAndWave, nowPlaying: NowPlaying? = nil) {
         self.idle = idle
         self.nowPlaying = nowPlaying
