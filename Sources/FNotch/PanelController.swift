@@ -6,6 +6,9 @@ import SwiftUI
 final class PanelModel {
     var isOpen = false
     var notchSize = CGSize.zero
+    var content = PanelContent.idle
+    /// The decoded album art for `content`; nil when there is none or it cannot be read.
+    var artwork: NSImage?
     var showsClock = true
     var showsWave = true
 }
@@ -29,6 +32,7 @@ final class PanelController {
     private var wake: Task<Void, Never>?
     private var scheduledDue: Double?
     private var monitors: [Any] = []
+    private var nowPlayingMonitor: NowPlayingMonitor?
 
     init() {
         window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -60,6 +64,19 @@ final class PanelController {
             return event
         }
         monitors = [global, local].compactMap { $0 }
+
+        let nowPlayingMonitor = NowPlayingMonitor { [weak self] in self?.playbackChanged($0) }
+        self.nowPlayingMonitor = nowPlayingMonitor
+        nowPlayingMonitor.start()
+    }
+
+    private func playbackChanged(_ nowPlaying: NowPlaying?) {
+        let oldArtwork = behavior.nowPlaying?.artwork
+        behavior.playback(nowPlaying)
+        model.content = behavior.content
+        if nowPlaying?.artwork != oldArtwork {
+            model.artwork = nowPlaying?.artwork.flatMap { NSImage(data: $0) }
+        }
     }
 
     /// Hands the saved Idle view choice to the behavior now and after every change.
@@ -107,7 +124,7 @@ final class PanelController {
 
     /// Closes the Panel and forgets any pending change.
     private func reset() {
-        behavior = PanelBehavior(idle: behavior.idle)
+        behavior = PanelBehavior(idle: behavior.idle, nowPlaying: behavior.nowPlaying)
         apply()
     }
 
