@@ -60,6 +60,10 @@ struct SettingsView: View {
                 Toggle("Music player", isOn: $settings.musicPlayer)
             }
 
+            Section("Widgets") {
+                Toggle("Mirror", isOn: $settings.mirror)
+            }
+
             Section("General") {
                 Toggle("Launch at login", isOn: Binding(
                     get: { launchAtLogin.isOn },

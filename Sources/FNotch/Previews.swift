@@ -10,11 +10,14 @@ private func openPanel(_ style: Style, _ content: PanelContent = .idle,
                        idle: IdleChoice = .clockAndWave,
                        size: PanelSize = .small,
                        resumable: LastSong? = nil, resumableArtwork: NSImage? = nil,
-                       resuming: Bool = false) -> some View {
+                       resuming: Bool = false,
+                       mirror: Bool = false) -> some View {
     let model = PanelModel()
     model.isOpen = true
     model.notchSize = CGSize(width: 185, height: 32)
     model.panelSize = size
+    model.mirrorOn = mirror
+    model.openSize = size.openSize(mirror: mirror)
     model.style = style
     model.idle = idle
     model.content = content
@@ -25,7 +28,7 @@ private func openPanel(_ style: Style, _ content: PanelContent = .idle,
     model.resumableArtwork = resumableArtwork
     model.isResuming = resuming
     return PanelView(model: model)
-        .frame(width: size.size.width, height: size.size.height)
+        .frame(width: model.openSize.width, height: model.openSize.height)
         // Something behind the Panel, so Translucent can be told apart.
         .padding(40)
         .background(LinearGradient(colors: [.orange, .blue], startPoint: .leading, endPoint: .trailing))
@@ -39,6 +42,15 @@ private func besideNotch(_ style: Style) -> some View {
     model.showsBesideNotch = true
     model.isPlaying = true
     return PanelView(model: model).frame(width: 440, height: 80).background(.gray)
+}
+
+/// The column alone at its real size, so the text can be checked against its width.
+@MainActor
+private func mirrorColumn(_ display: MirrorDisplay, _ size: PanelSize) -> some View {
+    MirrorColumn(display: display)
+        .environment(\.panelScale, size.scale)
+        .frame(width: size.mirrorWidth, height: size.size.height - 32)
+        .background(.black)
 }
 
 private let song = PanelContent.nowPlaying(NowPlaying(title: "Made Up Song", artist: "Made Up Band"))
@@ -83,6 +95,24 @@ private let madeUpCover = NSImage(size: NSSize(width: 144, height: 144), flipped
 #Preview("Player, long title, no artist") { openPanel(.solid, longSong) }
 #Preview("Player, Small") { openPanel(.solid, longSong, size: .small) }
 #Preview("Player, Medium") { openPanel(.solid, longSong, size: .medium) }
+#Preview("Mirror, Idle, Small") { openPanel(.solid, mirror: true) }
+#Preview("Mirror, Idle, Medium") { openPanel(.solid, size: .medium, mirror: true) }
+#Preview("Mirror, Idle, Translucent") { openPanel(.translucent, mirror: true) }
+#Preview("Mirror, player, Small") { openPanel(.solid, longSong, size: .small, mirror: true) }
+#Preview("Mirror, player, Medium") { openPanel(.solid, longSong, size: .medium, mirror: true) }
+#Preview("Mirror, player, Translucent") { openPanel(.translucent, song, mirror: true) }
+#Preview("Mirror column") {
+    HStack(spacing: 0) {
+        ForEach([MirrorDisplay.rest, .starting, .running, .denied, .unavailable], id: \.self) { display in
+            MirrorColumn(display: display).frame(width: 130, height: 122)
+        }
+    }
+    .background(.black)
+}
+#Preview("Mirror denied, Small") { mirrorColumn(.denied, .small) }
+#Preview("Mirror denied, Medium") { mirrorColumn(.denied, .medium) }
+#Preview("Mirror unavailable, Small") { mirrorColumn(.unavailable, .small) }
+#Preview("Mirror unavailable, Medium") { mirrorColumn(.unavailable, .medium) }
 #Preview("Settings") { SettingsView() }
 #Preview("Beside the Notch") { besideNotch(.solid) }
 #endif
