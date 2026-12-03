@@ -71,7 +71,7 @@ private struct Controls: View {
     var body: some View {
         HStack(spacing: 20 * s) {
             button("backward.fill", "Previous", .previous)
-            button(isPlaying ? "pause.fill" : "play.fill", isPlaying ? "Pause" : "Play", .togglePlayPause)
+            button(isPlaying ? "pause.fill" : "play.fill", isPlaying ? "Pause" : "Play", isPlaying ? .pause : .play)
             button("forward.fill", "Next", .next)
         }
     }
