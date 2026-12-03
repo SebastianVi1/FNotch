@@ -11,7 +11,11 @@ public struct PanelBehavior: Sendable {
     public static let openDelay = 0.1
     public static let closeDelay = 0.3
 
-    public private(set) var isOpen = false
+    public private(set) var isOpen = false {
+        didSet {
+            if !isOpen { showsMirror = false }
+        }
+    }
     /// What the user chose the Idle view to show.
     public var idle = IdleChoice.clockAndWave
     public var showsClock: Bool { idle.showsClock }
@@ -39,6 +43,24 @@ public struct PanelBehavior: Sendable {
             hideAt = nil
         }
     }
+
+    /// Whether the Mirror widget is added (the setting). Removing it hides the mirror.
+    public var mirrorOn = false {
+        didSet {
+            if !mirrorOn { showsMirror = false }
+        }
+    }
+
+    /// Whether the Mirror shows the live camera. Only asked for by a click while the Panel
+    /// is open; every close clears it, so reopening never restores it.
+    public private(set) var showsMirror = false
+
+    public mutating func toggleMirror() {
+        guard isOpen, mirrorOn else { return }
+        showsMirror.toggle()
+    }
+
+    public mutating func hideMirror() { showsMirror = false }
 
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
