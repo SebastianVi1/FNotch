@@ -7,7 +7,9 @@ final class PanelModel {
     var isOpen = false
     var notchSize = CGSize.zero
     /// Size of the open Panel, as chosen in Settings.
-    var panelSize = PanelGeometry.defaultOpenSize
+    var panelSize = PanelSize.small
+    /// `panelSize` relative to the smallest preset.
+    var scale: CGFloat { panelSize.scale }
     var content = PanelContent.idle
     /// The decoded album art for `content`; nil when there is none or it cannot be read.
     var artwork: NSImage?
@@ -20,6 +22,14 @@ final class PanelModel {
     /// True only while the Panel is open and the track plays; the progress bar moves then.
     var animatesProgress = false
     var send: (PlaybackCommand) -> Void = { _ in }
+    /// The song the Idle view offers to resume; nil when there is none, the Panel shows a
+    /// track, or YouTube Music is not installed.
+    var resumableSong: LastSong?
+    /// The decoded art for `resumableSong`.
+    var resumableArtwork: NSImage?
+    /// True from the click on resume until YouTube Music plays, or it fails or times out.
+    var isResuming = false
+    var resume: () -> Void = {}
 }
 
 /// The Panel is non-activating, so its first click must be accepted explicitly; this lets
@@ -44,6 +54,18 @@ final class PanelController {
     private var nowPlayingMonitor: NowPlayingMonitor?
     /// The artwork bytes `model.artwork` was decoded from.
     private var shownArtwork: Data?
+    private var shownResumableArtwork: Data?
+    private var resumeFlow = ResumeFlow()
+    private var resumeTimeout: Task<Void, Never>?
+    /// Where YouTube Music is installed; looked up when the Panel opens.
+    private var youTubeMusicURL: URL?
+    /// Serial on purpose: saves must reach the disk in the order they were made, so an older
+    /// song can never overwrite a newer one.
+    private static let saveQueue = DispatchQueue(label: "FNotch.lastSong", qos: .utility)
+
+    private static var lastSongFile: URL {
+        URL.applicationSupportDirectory.appending(path: "FNotch/last-song.json")
+    }
 
     init() {
         window = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -58,6 +80,9 @@ final class PanelController {
         window.contentView = FirstClickHostingView(rootView: PanelView(model: model))
 
         model.send = { PlaybackCommander.send($0) }
+        model.resume = { [weak self] in self?.resume() }
+        behavior.lastSong = LastSong.load(from: Self.lastSongFile)
+        youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
         observeAppearance()
         observeMusicPlayer()
@@ -93,6 +118,10 @@ final class PanelController {
         }
         guard on != behavior.musicPlayerOn else { return }
         behavior.musicPlayerOn = on
+        if !on {
+            resumeFlow.cancel()
+            stopResuming()
+        }
         if on {
             nowPlayingMonitor?.startFresh()
         } else {
@@ -104,7 +133,13 @@ final class PanelController {
 
     private func playbackChanged(_ nowPlaying: NowPlaying?) {
         let previous = behavior.nowPlaying
+        let previousSong = behavior.lastSong
         behavior.playback(nowPlaying, at: now)
+        if let song = behavior.lastSong, song != previousSong { save(song) }
+        if resumeFlow.isResuming {
+            if resumeFlow.report(nowPlaying) { PlaybackCommander.send(.play) }
+            stopResuming()
+        }
         // A closed Panel shows nothing of the position; opening copies the latest to the model.
         if !behavior.isOpen, let previous, let nowPlaying,
            nowPlaying.differsFromOnlyInPosition(previous) { return }
@@ -127,6 +162,64 @@ final class PanelController {
             shownArtwork = artwork
             model.artwork = artwork.flatMap { NSImage(data: $0) }
         }
+        let song = youTubeMusicURL == nil ? nil : behavior.resumableSong
+        assign(\.resumableSong, song)
+        assign(\.isResuming, resumeFlow.isResuming)
+        if song?.artwork != shownResumableArtwork {
+            shownResumableArtwork = song?.artwork
+            model.resumableArtwork = song?.artwork.flatMap { NSImage(data: $0) }
+        }
+    }
+
+    private static func installedYouTubeMusic() -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: LastSong.youTubeMusicBundleIdentifier)
+    }
+
+    /// Writes off the main thread, in order; only called when the song itself changed.
+    private func save(_ song: LastSong) {
+        let file = Self.lastSongFile
+        Self.saveQueue.async { LastSong.save(song, to: file) }
+    }
+
+    /// Opens YouTube Music without taking focus; it continues what it remembers. Once it
+    /// reports paused, `playbackChanged` sends play (once). The app has no URL scheme or
+    /// other way to be told to play, so that report is all there is to act on.
+    private func resume() {
+        guard let url = youTubeMusicURL, resumeFlow.begin(at: now) else { return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { [weak self] _, error in
+            guard error != nil else { return }
+            Task { @MainActor in
+                self?.resumeFlow.openFailed()
+                self?.stopResuming()
+            }
+        }
+        scheduleResumeTimeout()
+        syncModel()
+    }
+
+    private func scheduleResumeTimeout() {
+        resumeTimeout?.cancel()
+        guard let due = resumeFlow.due else { return }
+        resumeTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, due - (self?.now ?? due))))
+            guard !Task.isCancelled, let self else { return }
+            // The sleep runs on the continuous clock, `now` on uptime: after Mac sleep the
+            // task can wake before `due`, so end the resume at no earlier than `due`.
+            self.resumeFlow.time(passesTo: max(self.now, due))
+            self.stopResuming()
+        }
+    }
+
+    /// Brings the model in line after the flow may have ended, and drops the timeout.
+    private func stopResuming() {
+        if !resumeFlow.isResuming {
+            resumeTimeout?.cancel()
+            resumeTimeout = nil
+        }
+        syncModel()
     }
 
     private func assign<Value: Equatable>(_ path: ReferenceWritableKeyPath<PanelModel, Value>,
@@ -144,19 +237,21 @@ final class PanelController {
         }
         behavior.idle = idle
         model.style = style
-        assign(\.idle, idle)
+        // The offered song depends on the Idle view, so the model must catch up now.
+        syncModel()
     }
 
-    /// Resizes the Panel as its size changes in Settings, and holds it open meanwhile.
+    /// Resizes the Panel as its size changes in Settings, and holds it open briefly.
     private func observePanelSize() {
-        let (_, resizing) = withObservationTracking {
-            (AppSettings.shared.panelSize, AppSettings.shared.isResizingPanel)
+        // Reading panelSize is what subscribes to it; its value is read again in `placeOnBuiltInScreen`.
+        let (_, showing) = withObservationTracking {
+            (AppSettings.shared.panelSize, AppSettings.shared.isShowingPanelSize)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observePanelSize() }
         }
         placeOnBuiltInScreen()
-        guard behavior.heldOpen != resizing else { return }
-        behavior.heldOpen = resizing
+        guard behavior.heldOpen != showing else { return }
+        behavior.heldOpen = showing
         evaluatePointer()
     }
 
@@ -179,7 +274,7 @@ final class PanelController {
                                height: screen.safeAreaInsets.top)
         }
         let new = PanelGeometry(screen: screen.frame, notchSize: notchSize,
-                                openSize: AppSettings.shared.panelSize)
+                                openSize: AppSettings.shared.panelSize.size)
         // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
         if new == geometry && window.isVisible { return }
 
@@ -188,7 +283,7 @@ final class PanelController {
         geometry = new
         if !onlyResized { reset() }
         assign(\.notchSize, notchSize)
-        assign(\.panelSize, new.open.size)
+        assign(\.panelSize, AppSettings.shared.panelSize)
         window.setFrame(new.open, display: true)
         window.orderFrontRegardless()
         // The pointer may be resting on the new Notch without moving.
@@ -221,6 +316,7 @@ final class PanelController {
     private func apply() {
         if window.ignoresMouseEvents == behavior.isOpen { window.ignoresMouseEvents = !behavior.isOpen }
         // Opening or closing is the moment the model catches up with what was skipped.
+        if behavior.isOpen && !model.isOpen { youTubeMusicURL = Self.installedYouTubeMusic() }
         if model.isOpen != behavior.isOpen || model.showsBesideNotch != behavior.showsBesideNotch {
             syncModel()
         }
