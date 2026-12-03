@@ -30,6 +30,8 @@ final class PanelModel {
     /// True from the click on resume until YouTube Music plays, or it fails or times out.
     var isResuming = false
     var resume: () -> Void = {}
+    /// Brings the app playing the current song to the front.
+    var openSource: () -> Void = {}
 }
 
 /// The Panel is non-activating, so its first click must be accepted explicitly; this lets
@@ -81,6 +83,7 @@ final class PanelController {
 
         model.send = { PlaybackCommander.send($0) }
         model.resume = { [weak self] in self?.resume() }
+        model.openSource = { [weak self] in self?.openSource() }
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
@@ -107,6 +110,21 @@ final class PanelController {
         let nowPlayingMonitor = NowPlayingMonitor { [weak self] in self?.playbackChanged($0) }
         self.nowPlayingMonitor = nowPlayingMonitor
         if behavior.musicPlayerOn { nowPlayingMonitor.startFresh() }
+    }
+
+    /// Activates the app playing the song, or reopens its window if it has none; running
+    /// apps are not relaunched. Does nothing when the source is unknown or not installed.
+    private func openSource() {
+        guard let id = behavior.nowPlaying?.sourceBundleIdentifier,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        let title = behavior.nowPlaying?.title
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            guard error == nil, id == SafariTab.bundleIdentifier, let title else { return }
+            SafariTabSelector.select(title: title)
+        }
     }
 
     /// Follows the music player switch: off stops the adapter, on starts it afresh.
