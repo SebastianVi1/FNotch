@@ -19,6 +19,7 @@ struct PanelView: View {
             // Removed while closed, so its animations cost nothing.
             if open {
                 PanelContentView(model: model)
+                    .environment(\.panelScale, model.scale)
                     .padding(.top, model.notchSize.height)
                     .frame(width: model.panelSize.size.width, height: model.panelSize.size.height)
                     .transition(.opacity)
