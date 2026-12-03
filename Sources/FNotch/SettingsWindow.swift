@@ -42,8 +42,11 @@ struct SettingsView: View {
                 Text("Wave only").tag(IdleChoice.waveOnly)
             }
 
-            sizeSlider("X (width)", $settings.panelSize.width, in: PanelGeometry.widthRange)
-            sizeSlider("Y (height)", $settings.panelSize.height, in: PanelGeometry.heightRange)
+            HStack(spacing: 10) {
+                ForEach(PanelSize.allCases, id: \.self) { size in
+                    sizeCard(size)
+                }
+            }
 
             Toggle("Music player", isOn: $settings.musicPlayer)
 
@@ -68,15 +71,34 @@ struct SettingsView: View {
         .frame(width: 400)
     }
 
-    /// A bar that resizes the Panel; the Panel stays open while it is dragged.
-    private func sizeSlider(_ title: String, _ value: Binding<CGFloat>,
-                            in range: ClosedRange<CGFloat>) -> some View {
-        LabeledContent(title) {
-            HStack {
-                Slider(value: value, in: range) { settings.isResizingPanel = $0 }
-                    .accessibilityLabel(title)
-                Text("\(Int(value.wrappedValue.rounded()))").monospacedDigit().frame(width: 36, alignment: .trailing)
+    private func sizeCard(_ size: PanelSize) -> some View {
+        let chosen = settings.panelSize == size
+        return Button { settings.panelSize = size } label: {
+            VStack(spacing: 2) {
+                Text(size.name).font(.headline)
+                Text("\(Int(size.size.width)) × \(Int(size.size.height))")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(chosen ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(chosen ? Color.accentColor : .clear, lineWidth: 2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(size.name), \(Int(size.size.width)) by \(Int(size.size.height))")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+private extension PanelSize {
+    var name: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
         }
     }
 }

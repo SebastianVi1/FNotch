@@ -7,7 +7,7 @@ final class PanelModel {
     var isOpen = false
     var notchSize = CGSize.zero
     /// Size of the open Panel, as chosen in Settings.
-    var panelSize = PanelGeometry.defaultOpenSize
+    var panelSize = PanelSize.small
     var content = PanelContent.idle
     /// The decoded album art for `content`; nil when there is none or it cannot be read.
     var artwork: NSImage?
@@ -239,16 +239,17 @@ final class PanelController {
         syncModel()
     }
 
-    /// Resizes the Panel as its size changes in Settings, and holds it open meanwhile.
+    /// Resizes the Panel as its size changes in Settings, and holds it open briefly.
     private func observePanelSize() {
-        let (_, resizing) = withObservationTracking {
-            (AppSettings.shared.panelSize, AppSettings.shared.isResizingPanel)
+        // Reading panelSize is what subscribes to it; its value is read again in `placeOnBuiltInScreen`.
+        let (_, showing) = withObservationTracking {
+            (AppSettings.shared.panelSize, AppSettings.shared.isShowingPanelSize)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observePanelSize() }
         }
         placeOnBuiltInScreen()
-        guard behavior.heldOpen != resizing else { return }
-        behavior.heldOpen = resizing
+        guard behavior.heldOpen != showing else { return }
+        behavior.heldOpen = showing
         evaluatePointer()
     }
 
@@ -271,7 +272,7 @@ final class PanelController {
                                height: screen.safeAreaInsets.top)
         }
         let new = PanelGeometry(screen: screen.frame, notchSize: notchSize,
-                                openSize: AppSettings.shared.panelSize)
+                                openSize: AppSettings.shared.panelSize.size)
         // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
         if new == geometry && window.isVisible { return }
 
@@ -280,7 +281,7 @@ final class PanelController {
         geometry = new
         if !onlyResized { reset() }
         assign(\.notchSize, notchSize)
-        assign(\.panelSize, new.open.size)
+        assign(\.panelSize, AppSettings.shared.panelSize)
         window.setFrame(new.open, display: true)
         window.orderFrontRegardless()
         // The pointer may be resting on the new Notch without moving.

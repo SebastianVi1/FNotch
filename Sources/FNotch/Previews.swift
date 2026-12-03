@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 private func openPanel(_ style: Style, _ content: PanelContent = .idle,
                        idle: IdleChoice = .clockAndWave,
-                       size: CGSize = PanelGeometry.defaultOpenSize,
+                       size: PanelSize = .small,
                        resumable: LastSong? = nil, resumableArtwork: NSImage? = nil,
                        resuming: Bool = false) -> some View {
     let model = PanelModel()
@@ -25,7 +25,7 @@ private func openPanel(_ style: Style, _ content: PanelContent = .idle,
     model.resumableArtwork = resumableArtwork
     model.isResuming = resuming
     return PanelView(model: model)
-        .frame(width: size.width, height: size.height)
+        .frame(width: size.size.width, height: size.size.height)
         // Something behind the Panel, so Translucent can be told apart.
         .padding(40)
         .background(LinearGradient(colors: [.orange, .blue], startPoint: .leading, endPoint: .trailing))
@@ -69,16 +69,13 @@ private let madeUpCover = NSImage(size: NSSize(width: 144, height: 144), flipped
     openPanel(.solid, resumable: lastSong).environment(\.locale, Locale(identifier: "en_US"))
 }
 #Preview("Idle, last song, resuming") { openPanel(.solid, resumable: lastSong, resuming: true) }
+#Preview("Idle, last song, long title, smallest Panel") {
+    openPanel(.solid, size: .small, resumable: longLastSong)
+}
 #Preview("Idle, wave only, last song") { openPanel(.blackAndWhite, idle: .waveOnly, resumable: lastSong) }
 #Preview("Player") { openPanel(.solid, song) }
 #Preview("Player, long title, no artist") { openPanel(.solid, longSong) }
-#Preview("Smallest Panel") {
-    openPanel(.solid, longSong, size: CGSize(width: PanelGeometry.widthRange.lowerBound,
-                                             height: PanelGeometry.heightRange.lowerBound))
-}
-#Preview("Largest Panel") {
-    openPanel(.solid, song, size: CGSize(width: PanelGeometry.widthRange.upperBound,
-                                         height: PanelGeometry.heightRange.upperBound))
-}
+#Preview("Player, Small") { openPanel(.solid, longSong, size: .small) }
+#Preview("Player, Medium") { openPanel(.solid, longSong, size: .medium) }
 #Preview("Beside the Notch") { besideNotch(.solid) }
 #endif
