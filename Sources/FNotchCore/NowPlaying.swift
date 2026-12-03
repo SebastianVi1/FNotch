@@ -73,16 +73,18 @@ public struct Playhead: Equatable, Sendable {
 
 /// What the buttons ask the player to do.
 public enum PlaybackCommand: Sendable {
-    case previous, togglePlayPause, next
-    /// Goes to whichever app the system picks; only send it when a report showed the app
-    /// that should get it paused (see `ResumeFlow`).
+    /// There is no toggle: Safari's supported commands are play and pause (no toggle), so the
+    /// adapter rejects a toggle sent to it. The button sends `play` or `pause` by state.
+    case previous, pause, next
+    /// Goes to whichever app the system picks. The button sends it when paused; the resume
+    /// flow sends it only when a report showed the app that should get it paused (see `ResumeFlow`).
     case play
 
     /// The adapter's `send` command and the number it gives this action.
     public var adapterArguments: [String] {
         switch self {
         case .previous: ["send", "5"]
-        case .togglePlayPause: ["send", "2"]
+        case .pause: ["send", "1"]
         case .next: ["send", "4"]
         case .play: ["send", "0"]
         }

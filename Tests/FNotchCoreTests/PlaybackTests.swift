@@ -93,6 +93,7 @@ private func progress(_ stream: NowPlayingStream, after seconds: Double) -> Doub
 
 @Test func commandsAreSentAsTheAdapterNumbersThem() {
     #expect(PlaybackCommand.previous.adapterArguments == ["send", "5"])
-    #expect(PlaybackCommand.togglePlayPause.adapterArguments == ["send", "2"])
+    #expect(PlaybackCommand.pause.adapterArguments == ["send", "1"])
     #expect(PlaybackCommand.next.adapterArguments == ["send", "4"])
+    #expect(PlaybackCommand.play.adapterArguments == ["send", "0"])
 }
