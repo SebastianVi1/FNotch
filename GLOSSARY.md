@@ -20,6 +20,9 @@ _Avoid_: Theme, skin, mode
 What the open **Panel** shows when nothing is playing.
 _Avoid_: Empty state, home screen
 
+**Last song**:
+The most recent song played in the YouTube Music app, which the **Idle view** offers to resume.
+
 **Settings**:
 The place where the user chooses how the app behaves and looks, including the **Style**.
 _Avoid_: Config panel, preferences, options (the word **Panel** means only the surface around the **Notch**)
