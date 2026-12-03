@@ -19,9 +19,6 @@ struct PanelContentView: View {
     }
 }
 
-/// Width kept free at the right edge for the gear button (icon, its padding and a margin).
-let gearClearance: CGFloat = 52
-
 private struct PanelScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
 
 extension EnvironmentValues {
@@ -60,9 +57,7 @@ struct NowPlayingView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 26 * s)
-        // Keeps the bar clear of the gear in the bottom right corner.
-        .padding(.trailing, gearClearance)
+        .padding(.horizontal, 26 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
     }
