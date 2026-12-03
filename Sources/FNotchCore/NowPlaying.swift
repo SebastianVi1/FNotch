@@ -11,11 +11,15 @@ public struct NowPlaying: Equatable, Sendable {
     public var artwork: Data?
     public var isPlaying: Bool
     public var bundleIdentifier: String?
+    /// The app that owns the process in `bundleIdentifier`, when that is a helper.
+    public var parentBundleIdentifier: String?
     /// Where the player was in the track, as last reported; nil when it did not say.
     public var playhead: Playhead?
 
     public init(title: String, artist: String? = nil, album: String? = nil, artwork: Data? = nil,
-                isPlaying: Bool = true, bundleIdentifier: String? = nil, playhead: Playhead? = nil) {
+                isPlaying: Bool = true, bundleIdentifier: String? = nil, playhead: Playhead? = nil,
+                parentBundleIdentifier: String? = nil) {
+        self.parentBundleIdentifier = parentBundleIdentifier
         self.playhead = playhead
         self.title = title
         self.artist = artist
@@ -23,6 +27,13 @@ public struct NowPlaying: Equatable, Sendable {
         self.artwork = artwork
         self.isPlaying = isPlaying
         self.bundleIdentifier = bundleIdentifier
+    }
+
+    /// The app the user knows as the source, for bringing it to the front. Safari plays
+    /// through a helper (com.apple.WebKit.GPU), whose parent is the app the user knows.
+    public var sourceBundleIdentifier: String? {
+        [parentBundleIdentifier, bundleIdentifier].lazy.compactMap { $0 }
+            .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     /// True when `other` is the same track in the same state and only the reported position
@@ -155,6 +166,7 @@ public struct NowPlayingStream {
         var artwork: Data?
         var playing: Bool?
         var bundleIdentifier: String?
+        var parentBundleIdentifier: String?
         var durationMicros: Double?
         var elapsedMicros: Double?
         var stampMicros: Double?
@@ -163,6 +175,7 @@ public struct NowPlayingStream {
         mutating func apply(_ payload: [String: Any]) {
             for (key, value) in payload {
                 switch key {
+                case "parentApplicationBundleIdentifier": parentBundleIdentifier = value as? String
                 case "title": title = value as? String
                 case "artist": artist = value as? String
                 case "album": album = value as? String
@@ -182,7 +195,8 @@ public struct NowPlayingStream {
             guard let title = Self.present(title) else { return nil }
             return NowPlaying(title: title, artist: Self.present(artist), album: Self.present(album),
                               artwork: artwork, isPlaying: playing ?? false,
-                              bundleIdentifier: bundleIdentifier, playhead: playhead)
+                              bundleIdentifier: bundleIdentifier, playhead: playhead,
+                              parentBundleIdentifier: parentBundleIdentifier)
         }
 
         private var playhead: Playhead? {
