@@ -9,7 +9,7 @@ struct PanelView: View {
         let open = model.isOpen
         // With Reduce Motion the shape never resizes; it only fades in and out.
         let drawnOpen = open || reduceMotion
-        let size = drawnOpen ? model.panelSize.size : model.notchSize
+        let size = drawnOpen ? model.openSize : model.notchSize
         let radius: CGFloat = drawnOpen ? 44 * model.scale : 10
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius,
                                            style: .continuous)
@@ -18,10 +18,10 @@ struct PanelView: View {
             shape.fill(model.style == .translucent ? AnyShapeStyle(translucent) : AnyShapeStyle(.black))
             // Removed while closed, so its animations cost nothing.
             if open {
-                PanelContentView(model: model)
+                content
                     .environment(\.panelScale, model.scale)
                     .padding(.top, model.notchSize.height)
-                    .frame(width: model.panelSize.size.width, height: model.panelSize.size.height)
+                    .frame(width: model.openSize.width, height: model.openSize.height)
                     .transition(.opacity)
                 topStrip
             }
@@ -41,11 +41,39 @@ struct PanelView: View {
         .ignoresSafeArea()
     }
 
+    /// The player or Idle view at the Panel size, then, while the Mirror is added, a divider
+    /// and the Mirror column, which together take exactly the Mirror's width. With the
+    /// Mirror, the Idle view's glow is drawn once across the whole Panel, so it does not end
+    /// at the divider.
+    private var content: some View {
+        let width = model.panelSize.size.width
+        return ZStack {
+            if model.mirrorOn, case .idle = model.content, model.style.showsGlow {
+                Glow()
+            }
+            HStack(spacing: 0) {
+                PanelContentView(model: model, drawsGlow: !model.mirrorOn)
+                    .frame(width: width)
+                if model.mirrorOn {
+                    HStack(spacing: 0) {
+                        Rectangle().fill(.white.opacity(0.12))
+                            .frame(width: 1)
+                            .padding(.vertical, 12 * model.scale)
+                            .accessibilityHidden(true)
+                        MirrorView(model: model)
+                            .frame(width: model.panelSize.mirrorWidth - 1)
+                    }
+                    .frame(width: model.panelSize.mirrorWidth)
+                }
+            }
+        }
+    }
+
     /// Side inset shared with the content below.
     private var inset: CGFloat { 26 * model.scale }
 
     /// Width free on each side of the physical Notch in the top strip.
-    private var sideRoom: CGFloat { max(0, (model.panelSize.size.width - model.notchSize.width) / 2) }
+    private var sideRoom: CGFloat { max(0, (model.openSize.width - model.notchSize.width) / 2) }
 
     /// The gear left of the physical Notch and, while a track is shown, the time right of it.
     private var topStrip: some View {
@@ -68,7 +96,7 @@ struct PanelView: View {
             }
             .frame(width: sideRoom, alignment: .trailing)
         }
-        .frame(width: model.panelSize.size.width, height: model.notchSize.height, alignment: .leading)
+        .frame(width: model.openSize.width, height: model.notchSize.height, alignment: .leading)
         .transition(.opacity)
     }
 
@@ -118,7 +146,7 @@ struct PanelView: View {
 
     /// Solid black beside the Notch, so the two read as one shape, then fading to see-through.
     private var translucent: LinearGradient {
-        let solid = min(0.5, model.notchSize.height / model.panelSize.size.height)
+        let solid = min(0.5, model.notchSize.height / model.openSize.height)
         return LinearGradient(stops: [.init(color: .black, location: 0),
                                       .init(color: .black, location: solid),
                                       .init(color: .black.opacity(0.55), location: min(1, solid + 0.3)),

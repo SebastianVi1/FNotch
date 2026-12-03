@@ -13,6 +13,8 @@ struct IdleView: View {
     var song: LastSong?
     var artwork: NSImage?
     var isResuming = false
+    /// False when the Panel draws the glow itself, across a wider area.
+    var drawsGlow = true
     var resume: () -> Void = {}
     @Environment(\.panelScale) private var s
 
@@ -46,7 +48,7 @@ struct IdleView: View {
         }
         .padding(.horizontal, 26 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { if style.showsGlow { Glow() } }
+        .background { if drawsGlow && style.showsGlow { Glow() } }
     }
 }
 
@@ -127,7 +129,7 @@ private struct RestingWave: View {
     }
 }
 
-private struct Glow: View {
+struct Glow: View {
     @State private var shifted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

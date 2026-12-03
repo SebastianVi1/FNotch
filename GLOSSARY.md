@@ -26,3 +26,9 @@ The most recent song played in the YouTube Music app, which the **Idle view** of
 **Settings**:
 The place where the user chooses how the app behaves and looks, including the **Style**.
 _Avoid_: Config panel, preferences, options (the word **Panel** means only the surface around the **Notch**)
+
+**Widget**:
+An optional column of the open **Panel** that the user adds or removes in **Settings**.
+
+**Mirror**:
+The **Widget** that shows the live camera, only while the user asks for it.

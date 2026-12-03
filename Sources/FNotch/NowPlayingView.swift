@@ -5,12 +5,13 @@ import SwiftUI
 /// Chooses between the Idle view and the track being played.
 struct PanelContentView: View {
     let model: PanelModel
+    var drawsGlow = true
 
     var body: some View {
         switch model.content {
         case .idle:
             IdleView(choice: model.idle, style: model.style, song: model.resumableSong,
-                     artwork: model.resumableArtwork, isResuming: model.isResuming,
+                     artwork: model.resumableArtwork, isResuming: model.isResuming, drawsGlow: drawsGlow,
                      resume: model.resume)
         case .nowPlaying(let playing):
             NowPlayingView(nowPlaying: playing, artwork: model.artwork, style: model.style,
