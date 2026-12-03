@@ -30,12 +30,14 @@ public struct Settings: Equatable, Sendable {
     public var idle = IdleChoice.clockAndWave
     public var musicPlayer = true
     public var panelSize = PanelSize.small
+    public var mirror = false
 
     private enum Key {
         static let style = "style"
         static let idle = "idle"
         static let musicPlayer = "musicPlayer"
         static let panelSize = "panelSize"
+        static let mirror = "mirror"
     }
 
     public init() {}
@@ -54,6 +56,9 @@ public struct Settings: Equatable, Sendable {
         if let raw = defaults.string(forKey: Key.panelSize), let saved = PanelSize(rawValue: raw) {
             panelSize = saved
         }
+        if defaults.object(forKey: Key.mirror) is Bool {
+            mirror = defaults.bool(forKey: Key.mirror)
+        }
     }
 
     public func save(to defaults: UserDefaults) {
@@ -61,5 +66,6 @@ public struct Settings: Equatable, Sendable {
         defaults.set(idle.rawValue, forKey: Key.idle)
         defaults.set(musicPlayer, forKey: Key.musicPlayer)
         defaults.set(panelSize.rawValue, forKey: Key.panelSize)
+        defaults.set(mirror, forKey: Key.mirror)
     }
 }
