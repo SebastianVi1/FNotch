@@ -113,7 +113,34 @@ private let spotify = #"{"bundleIdentifier":"com.spotify.client","playing":true,
     var stream = NowPlayingStream()
     stream.feed(line(sample))
     #expect(stream.nowPlaying == NowPlaying(title: "Example Video", artist: "Example Artist",
-                                            isPlaying: false, bundleIdentifier: "com.apple.WebKit.GPU"))
+                                            isPlaying: false, bundleIdentifier: "com.apple.WebKit.GPU",
+                                            parentBundleIdentifier: "com.apple.Safari"))
+    #expect(stream.nowPlaying?.sourceBundleIdentifier == "com.apple.Safari")
+}
+
+@Test func theParentAppIsTheSourceWhenThereIsOne() {
+    let np = NowPlaying(title: "T", bundleIdentifier: "com.apple.WebKit.GPU", parentBundleIdentifier: "com.apple.Safari")
+    #expect(np.sourceBundleIdentifier == "com.apple.Safari")
+}
+
+@Test func theSourceFallsBackToTheBundleIdentifierWithoutAUsableParent() {
+    #expect(NowPlaying(title: "T", bundleIdentifier: "com.spotify.client").sourceBundleIdentifier == "com.spotify.client")
+    #expect(NowPlaying(title: "T", bundleIdentifier: "com.spotify.client", parentBundleIdentifier: "").sourceBundleIdentifier == "com.spotify.client")
+    #expect(NowPlaying(title: "T", bundleIdentifier: "com.spotify.client", parentBundleIdentifier: "  \n").sourceBundleIdentifier == "com.spotify.client")
+}
+
+@Test func theSourceIsNilWhenNothingUsableIsReported() {
+    #expect(NowPlaying(title: "T").sourceBundleIdentifier == nil)
+    #expect(NowPlaying(title: "T", bundleIdentifier: " ", parentBundleIdentifier: "").sourceBundleIdentifier == nil)
+}
+
+@Test func aNullParentInADiffClearsIt() {
+    var stream = NowPlayingStream()
+    stream.feed(full(#"{"bundleIdentifier":"com.apple.WebKit.GPU","parentApplicationBundleIdentifier":"com.apple.Safari","playing":true,"title":"T"}"#))
+    #expect(stream.nowPlaying?.parentBundleIdentifier == "com.apple.Safari")
+    stream.feed(diff(#"{"parentApplicationBundleIdentifier":null}"#))
+    #expect(stream.nowPlaying?.parentBundleIdentifier == nil)
+    #expect(stream.nowPlaying?.sourceBundleIdentifier == "com.apple.WebKit.GPU")
 }
 
 private func track(playing: Bool = true, title: String = "Thirteen", elapsed: Double = 1e6) -> NowPlaying {
