@@ -14,7 +14,8 @@ struct PanelContentView: View {
                      resume: model.resume)
         case .nowPlaying(let playing):
             NowPlayingView(nowPlaying: playing, artwork: model.artwork, style: model.style,
-                           animatesProgress: model.animatesProgress, send: model.send)
+                           animatesProgress: model.animatesProgress, send: model.send,
+                           openSource: model.openSource)
         }
     }
 }
@@ -37,12 +38,18 @@ struct NowPlayingView: View {
     let style: Style
     let animatesProgress: Bool
     let send: (PlaybackCommand) -> Void
+    let openSource: () -> Void
     @Environment(\.panelScale) private var s
 
     var body: some View {
         HStack(spacing: 16 * s) {
-            Artwork(image: artwork, side: 96 * s)
-                .grayscale(style.showsColor ? 0 : 1)
+            Button(action: openSource) {
+                Artwork(image: artwork, side: 96 * s)
+                    .grayscale(style.showsColor ? 0 : 1)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open the app playing this song")
             VStack(alignment: .leading, spacing: 2 * s) {
                 Text(nowPlaying.title)
                     .font(.system(size: 15 * s, weight: .semibold))
@@ -59,7 +66,7 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 26 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
