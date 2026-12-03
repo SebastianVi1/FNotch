@@ -9,7 +9,9 @@ struct PanelContentView: View {
     var body: some View {
         switch model.content {
         case .idle:
-            IdleView(choice: model.idle, style: model.style)
+            IdleView(choice: model.idle, style: model.style, song: model.resumableSong,
+                     artwork: model.resumableArtwork, isResuming: model.isResuming,
+                     resume: model.resume)
         case .nowPlaying(let playing):
             NowPlayingView(nowPlaying: playing, artwork: model.artwork, style: model.style,
                            animatesProgress: model.animatesProgress, send: model.send)
