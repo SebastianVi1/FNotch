@@ -47,7 +47,7 @@ struct PanelView: View {
     /// Width free on each side of the physical Notch in the top strip.
     private var sideRoom: CGFloat { max(0, (model.panelSize.size.width - model.notchSize.width) / 2) }
 
-    /// The gear left of the physical Notch.
+    /// The gear left of the physical Notch and, while a track is shown, the time right of it.
     private var topStrip: some View {
         let hit = 30 * model.scale
         return HStack(spacing: 0) {
@@ -62,9 +62,29 @@ struct PanelView: View {
             // The icon, not its click area, lines up with the content's inset.
             .padding(.leading, max(0, inset - (hit - 14 * model.scale) / 2))
             .frame(width: sideRoom, alignment: .leading)
+            Spacer(minLength: 0).frame(width: model.notchSize.width)
+            ZStack(alignment: .trailing) {
+                if case .nowPlaying = model.content { clock }
+            }
+            .frame(width: sideRoom, alignment: .trailing)
         }
         .frame(width: model.panelSize.size.width, height: model.notchSize.height, alignment: .leading)
         .transition(.opacity)
+    }
+
+    /// The time right of the physical Notch, kept clear of it.
+    private var clock: some View {
+        TimelineView(.everyMinute) { context in
+            Text(context.date, format: .dateTime.hour().minute())
+                .font(.system(size: 13 * model.scale, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.75))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: max(0, sideRoom - inset - 8), alignment: .trailing)
+        .padding(.trailing, inset)
+        .allowsHitTesting(false)
     }
 
     /// Art on the left and a decorative equalizer on the right of the closed Notch. Removed

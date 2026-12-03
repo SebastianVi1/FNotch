@@ -74,6 +74,9 @@ private let madeUpCover = NSImage(size: NSSize(width: 144, height: 144), flipped
 }
 #Preview("Idle, wave only, last song") { openPanel(.blackAndWhite, idle: .waveOnly, resumable: lastSong) }
 #Preview("Player") { openPanel(.solid, song) }
+#Preview("Player, with clock, 12-hour") {
+    openPanel(.solid, song).environment(\.locale, Locale(identifier: "en_US"))
+}
 #Preview("Player, long title, no artist") { openPanel(.solid, longSong) }
 #Preview("Player, Small") { openPanel(.solid, longSong, size: .small) }
 #Preview("Player, Medium") { openPanel(.solid, longSong, size: .medium) }
