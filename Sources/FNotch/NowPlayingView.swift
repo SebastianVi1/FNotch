@@ -56,29 +56,6 @@ struct NowPlayingView: View {
     }
 }
 
-private struct Artwork: View {
-    let image: NSImage?
-    private let side: CGFloat = 96
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(nsImage: image).resizable().scaledToFill()
-            } else {
-                ZStack {
-                    Color.white.opacity(0.1)
-                    Image(systemName: "music.note")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.white.opacity(0.5))
-                }
-            }
-        }
-        .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityHidden(true)
-    }
-}
-
 private struct Controls: View {
     let isPlaying: Bool
     let send: (PlaybackCommand) -> Void
