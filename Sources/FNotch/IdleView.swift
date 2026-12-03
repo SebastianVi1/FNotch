@@ -10,6 +10,10 @@ private let teal = Color(red: 0.18, green: 0.78, blue: 0.71)
 struct IdleView: View {
     let choice: IdleChoice
     let style: Style
+    var song: LastSong?
+    var artwork: NSImage?
+    var isResuming = false
+    var resume: () -> Void = {}
 
     var body: some View {
         HStack {
@@ -27,11 +31,69 @@ struct IdleView: View {
                 }
             }
             if choice.showsClock && choice.showsWave { Spacer() }
-            if choice.showsWave { RestingWave(showsColor: style.showsColor) }
+            if let song {
+                ResumeSong(song: song, artwork: artwork, isResuming: isResuming,
+                           showsColor: style.showsColor, resume: resume)
+                    .layoutPriority(1)
+            } else if choice.showsWave {
+                RestingWave(showsColor: style.showsColor)
+            }
         }
         .padding(.horizontal, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { if style.showsGlow { Glow() } }
+    }
+}
+
+/// The last song with a play button, in the resting wave's place.
+private struct ResumeSong: View {
+    let song: LastSong
+    let artwork: NSImage?
+    let isResuming: Bool
+    let showsColor: Bool
+    let resume: () -> Void
+
+    private var byArtist: String { song.artist.map { " by \($0)" } ?? "" }
+
+    // Always shows the cover: the play button sits on it, the text truncates beneath.
+    var body: some View {
+        VStack(spacing: 4) {
+            Button(action: resume) {
+                Artwork(image: artwork, side: 72)
+                    .grayscale(showsColor ? 0 : 1)
+                    .overlay {
+                        Circle().fill(.black.opacity(0.55))
+                            .frame(width: 34, height: 34)
+                            .overlay {
+                                if isResuming {
+                                    ProgressView().controlSize(.small).colorScheme(.dark)
+                                        .scaleEffect(0.7)
+                                } else {
+                                    Image(systemName: "play.fill").font(.system(size: 12))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isResuming)
+            .accessibilityLabel("\(isResuming ? "Resuming" : "Resume") \(song.title)\(byArtist) on YouTube Music")
+            VStack(spacing: 1) {
+                Text(song.title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(song.artistText)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 100)
+            .accessibilityHidden(true)
+        }
+        .fixedSize()
     }
 }
 
