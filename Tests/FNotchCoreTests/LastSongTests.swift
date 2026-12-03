@@ -137,3 +137,85 @@ private func cleanUp(_ file: URL) {
     try Data("{\"artist\":\"x\"}".utf8).write(to: file)
     #expect(LastSong.load(from: file) == nil)
 }
+
+// MARK: resuming
+
+@Test func aSecondBeginIsIgnoredWhileRunning() {
+    var flow = ResumeFlow()
+    #expect(flow.due == nil)
+    let firstBegin = flow.begin(at: 0)
+    #expect(firstBegin)
+    let secondBegin = flow.begin(at: 5)
+    #expect(!secondBegin)
+    #expect(flow.due == ResumeFlow.timeout)
+}
+
+@Test func playIsSentOnceForAPausedYouTubeMusicReport() {
+    var flow = ResumeFlow()
+    _ = flow.begin(at: 0)
+    let firstReport = flow.report(report())
+    #expect(firstReport)
+    let repeatedReport = flow.report(report())
+    #expect(!repeatedReport)
+    let laterPositionReport = flow.report(report(position: 3))
+    #expect(!laterPositionReport)
+    #expect(flow.isResuming)
+}
+
+@Test func nothingIsSentForOtherAppsNilOrWhenNotResuming() {
+    var flow = ResumeFlow()
+    let reportBeforeBegin = flow.report(report())
+    #expect(!reportBeforeBegin)
+    _ = flow.begin(at: 0)
+    let nilReport = flow.report(nil)
+    #expect(!nilReport)
+    let reportWithoutApp = flow.report(report(app: nil))
+    #expect(!reportWithoutApp)
+    let otherAppPaused = flow.report(report(app: "com.spotify.client"))
+    #expect(!otherAppPaused)
+    let otherAppPlaying = flow.report(report(playing: true, app: "com.spotify.client"))
+    #expect(!otherAppPlaying)
+    #expect(flow.isResuming)
+    let youTubeMusicPaused = flow.report(report())
+    #expect(youTubeMusicPaused)
+}
+
+@Test func aPlayingYouTubeMusicReportEndsResuming() {
+    var flow = ResumeFlow()
+    _ = flow.begin(at: 0)
+    let playingReport = flow.report(report(playing: true))
+    #expect(!playingReport)
+    #expect(!flow.isResuming)
+    #expect(flow.due == nil)
+    let reportAfterPlaying = flow.report(report())
+    #expect(!reportAfterPlaying)
+}
+
+@Test func openFailureCancelAndTimeoutEndResuming() {
+    var flow = ResumeFlow()
+    _ = flow.begin(at: 0)
+    flow.openFailed()
+    #expect(!flow.isResuming)
+    _ = flow.begin(at: 0)
+    flow.cancel()
+    #expect(!flow.isResuming)
+    _ = flow.begin(at: 10)
+    flow.time(passesTo: 29.9)
+    #expect(flow.isResuming)
+    #expect(flow.due == 30)
+    flow.time(passesTo: 30)
+    #expect(!flow.isResuming)
+    #expect(flow.due == nil)
+}
+
+@Test func aNewBeginAfterTheEndCanSendAgain() {
+    var flow = ResumeFlow()
+    _ = flow.begin(at: 0)
+    let sentBeforeEnd = flow.report(report())
+    #expect(sentBeforeEnd)
+    flow.time(passesTo: 20)
+    let beginAfterEnd = flow.begin(at: 21)
+    #expect(beginAfterEnd)
+    let sentAfterNewBegin = flow.report(report())
+    #expect(sentAfterNewBegin)
+}
