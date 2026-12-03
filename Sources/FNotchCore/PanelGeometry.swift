@@ -2,10 +2,7 @@ import CoreGraphics
 
 /// Screen-coordinate rectangles for the Notch and the open Panel (origin bottom-left).
 public struct PanelGeometry: Equatable, Sendable {
-    public static let defaultOpenSize = CGSize(width: 440, height: 190)
-    /// Sizes the user can choose; the smallest still fits the Idle view and the player.
-    public static let widthRange: ClosedRange<CGFloat> = 400...800
-    public static let heightRange: ClosedRange<CGFloat> = 190...400
+    public static let defaultOpenSize = PanelSize.small.size
 
     public let notch: CGRect
     public let open: CGRect
