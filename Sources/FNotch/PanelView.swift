@@ -10,7 +10,7 @@ struct PanelView: View {
         // With Reduce Motion the shape never resizes; it only fades in and out.
         let drawnOpen = open || reduceMotion
         let size = drawnOpen ? model.panelSize.size : model.notchSize
-        let radius: CGFloat = drawnOpen ? 30 : 10
+        let radius: CGFloat = drawnOpen ? 44 * model.scale : 10
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius,
                                            style: .continuous)
 
