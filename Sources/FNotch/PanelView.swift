@@ -9,8 +9,8 @@ struct PanelView: View {
         let open = model.isOpen
         // With Reduce Motion the shape never resizes; it only fades in and out.
         let drawnOpen = open || reduceMotion
-        let size = drawnOpen ? model.panelSize : model.notchSize
-        let radius: CGFloat = drawnOpen ? 30 : 10
+        let size = drawnOpen ? model.panelSize.size : model.notchSize
+        let radius: CGFloat = drawnOpen ? 44 * model.scale : 10
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius,
                                            style: .continuous)
 
@@ -19,15 +19,11 @@ struct PanelView: View {
             // Removed while closed, so its animations cost nothing.
             if open {
                 PanelContentView(model: model)
+                    .environment(\.panelScale, model.scale)
                     .padding(.top, model.notchSize.height)
-                    .frame(width: model.panelSize.width, height: model.panelSize.height)
+                    .frame(width: model.panelSize.size.width, height: model.panelSize.size.height)
                     .transition(.opacity)
-                Button { SettingsWindow.shared.show() } label: {
-                    Image(systemName: "gearshape.fill").foregroundStyle(.white.opacity(0.7)).padding(10)
-                }
-                .buttonStyle(.plain)
-                .frame(width: model.panelSize.width, height: model.panelSize.height,
-                       alignment: .bottomTrailing)
+                topStrip
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
@@ -43,6 +39,52 @@ struct PanelView: View {
         .background(alignment: .top) { besideNotch }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
+    }
+
+    /// Side inset shared with the content below.
+    private var inset: CGFloat { 26 * model.scale }
+
+    /// Width free on each side of the physical Notch in the top strip.
+    private var sideRoom: CGFloat { max(0, (model.panelSize.size.width - model.notchSize.width) / 2) }
+
+    /// The gear left of the physical Notch and, while a track is shown, the time right of it.
+    private var topStrip: some View {
+        let hit = 30 * model.scale
+        return HStack(spacing: 0) {
+            Button { SettingsWindow.shared.show() } label: {
+                Image(systemName: "gearshape.fill").font(.system(size: 14 * model.scale))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(width: hit, height: model.notchSize.height)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+            // The icon, not its click area, lines up with the content's inset.
+            .padding(.leading, max(0, inset - (hit - 14 * model.scale) / 2))
+            .frame(width: sideRoom, alignment: .leading)
+            Spacer(minLength: 0).frame(width: model.notchSize.width)
+            ZStack(alignment: .trailing) {
+                if case .nowPlaying = model.content { clock }
+            }
+            .frame(width: sideRoom, alignment: .trailing)
+        }
+        .frame(width: model.panelSize.size.width, height: model.notchSize.height, alignment: .leading)
+        .transition(.opacity)
+    }
+
+    /// The time right of the physical Notch, kept clear of it.
+    private var clock: some View {
+        TimelineView(.everyMinute) { context in
+            Text(context.date, format: .dateTime.hour().minute())
+                .font(.system(size: 13 * model.scale, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.75))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: max(0, sideRoom - inset - 8), alignment: .trailing)
+        .padding(.trailing, inset)
+        .allowsHitTesting(false)
     }
 
     /// Art on the left and a decorative equalizer on the right of the closed Notch. Removed
@@ -76,7 +118,7 @@ struct PanelView: View {
 
     /// Solid black beside the Notch, so the two read as one shape, then fading to see-through.
     private var translucent: LinearGradient {
-        let solid = min(0.5, model.notchSize.height / model.panelSize.height)
+        let solid = min(0.5, model.notchSize.height / model.panelSize.size.height)
         return LinearGradient(stops: [.init(color: .black, location: 0),
                                       .init(color: .black, location: solid),
                                       .init(color: .black.opacity(0.55), location: min(1, solid + 0.3)),

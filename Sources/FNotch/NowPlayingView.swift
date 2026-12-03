@@ -9,7 +9,9 @@ struct PanelContentView: View {
     var body: some View {
         switch model.content {
         case .idle:
-            IdleView(choice: model.idle, style: model.style)
+            IdleView(choice: model.idle, style: model.style, song: model.resumableSong,
+                     artwork: model.resumableArtwork, isResuming: model.isResuming,
+                     resume: model.resume)
         case .nowPlaying(let playing):
             NowPlayingView(nowPlaying: playing, artwork: model.artwork, style: model.style,
                            animatesProgress: model.animatesProgress, send: model.send)
@@ -17,8 +19,16 @@ struct PanelContentView: View {
     }
 }
 
-/// Width kept free at the right edge for the gear button (icon, its padding and a margin).
-let gearClearance: CGFloat = 52
+private struct PanelScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+
+extension EnvironmentValues {
+    /// How much bigger than the smallest preset the open Panel is. Views multiply their
+    /// sizes by it, so text is drawn at the larger size rather than stretched.
+    var panelScale: CGFloat {
+        get { self[PanelScaleKey.self] }
+        set { self[PanelScaleKey.self] = newValue }
+    }
+}
 
 /// Album art on the left, title and artist beside it.
 struct NowPlayingView: View {
@@ -27,20 +37,19 @@ struct NowPlayingView: View {
     let style: Style
     let animatesProgress: Bool
     let send: (PlaybackCommand) -> Void
+    @Environment(\.panelScale) private var s
 
     var body: some View {
-        HStack(spacing: 20) {
-            Artwork(image: artwork)
+        HStack(spacing: 16 * s) {
+            Artwork(image: artwork, side: 96 * s)
                 .grayscale(style.showsColor ? 0 : 1)
-            // Two title lines, artist, controls and bar come to about 120 pt, which fits the
-            // 150 pt left under a 40 pt Notch with room to spare.
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2 * s) {
                 Text(nowPlaying.title)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 15 * s, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 Text(nowPlaying.artistText)
-                    .font(.system(size: 15))
+                    .font(.system(size: 11 * s))
                     .foregroundStyle(.white.opacity(nowPlaying.artist == nil ? 0.45 : 0.75))
                     .lineLimit(1)
                 Controls(isPlaying: nowPlaying.isPlaying, send: send)
@@ -48,54 +57,29 @@ struct NowPlayingView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 30)
-        // Keeps the bar clear of the gear in the bottom right corner.
-        .padding(.trailing, gearClearance)
+        .padding(.horizontal, 26 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct Artwork: View {
-    let image: NSImage?
-    private let side: CGFloat = 96
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(nsImage: image).resizable().scaledToFill()
-            } else {
-                ZStack {
-                    Color.white.opacity(0.1)
-                    Image(systemName: "music.note")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.white.opacity(0.5))
-                }
-            }
-        }
-        .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityHidden(true)
     }
 }
 
 private struct Controls: View {
     let isPlaying: Bool
     let send: (PlaybackCommand) -> Void
+    @Environment(\.panelScale) private var s
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 20 * s) {
             button("backward.fill", "Previous", .previous)
             button(isPlaying ? "pause.fill" : "play.fill", isPlaying ? "Pause" : "Play", .togglePlayPause)
             button("forward.fill", "Next", .next)
         }
-        .padding(.top, 2)
     }
 
     private func button(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
         Button { send(command) } label: {
-            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(.white)
-                .frame(width: 28, height: 24).contentShape(Rectangle())
+            Image(systemName: symbol).font(.system(size: 15 * s)).foregroundStyle(.white)
+                .frame(width: 26 * s, height: 18 * s).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -107,6 +91,7 @@ private struct Controls: View {
 private struct ProgressBar: View {
     let nowPlaying: NowPlaying
     let animates: Bool
+    @Environment(\.panelScale) private var s
 
     var body: some View {
         if nowPlaying.durationSeconds != nil {
@@ -121,7 +106,7 @@ private struct ProgressBar: View {
     private func bar(at date: Date) -> some View {
         let fraction = nowPlaying.progress(at: date) ?? 0
         let elapsed = nowPlaying.elapsedSeconds(at: date) ?? 0
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6 * s) {
             Text(Self.clock(elapsed))
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
@@ -129,10 +114,10 @@ private struct ProgressBar: View {
                     Capsule().fill(.white).frame(width: geometry.size.width * fraction)
                 }
             }
-            .frame(height: 4)
+            .frame(height: 4 * s)
             Text(Self.clock(nowPlaying.durationSeconds ?? 0))
         }
-        .font(.system(size: 11).monospacedDigit())
+        .font(.system(size: 10 * s).monospacedDigit())
         .foregroundStyle(.white.opacity(0.6))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Progress")

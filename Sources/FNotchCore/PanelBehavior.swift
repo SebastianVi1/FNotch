@@ -72,6 +72,16 @@ public struct PanelBehavior: Sendable {
 
     public private(set) var nowPlaying: NowPlaying?
 
+    /// The last song YouTube Music reported, kept across pauses, other apps and restarts
+    /// (the caller loads and saves it).
+    public var lastSong: LastSong?
+
+    /// The song the Idle view offers to resume in the wave's place: only while the Idle view is
+    /// shown with the wave (never with the clock alone) and the player is on.
+    public var resumableSong: LastSong? {
+        musicPlayerOn && idle.showsWave && content == .idle ? lastSong : nil
+    }
+
     /// The progress bar moves only while the Panel is open and the track plays.
     public var animatesProgress: Bool { isOpen && nowPlaying?.isPlaying == true }
 
@@ -93,6 +103,17 @@ public struct PanelBehavior: Sendable {
         case nil: hideAt = nil
         }
         self.nowPlaying = nowPlaying
+        if let nowPlaying, let song = LastSong(nowPlaying) { remember(song) }
+    }
+
+    /// Art can arrive after the title: the same song keeps the art it has until new art comes.
+    /// A different song never inherits it.
+    private mutating func remember(_ song: LastSong) {
+        var song = song
+        if let old = lastSong, old.title == song.title, old.artist == song.artist {
+            song.artwork = song.artwork ?? old.artwork
+        }
+        if song != lastSong { lastSong = song }
     }
 
     /// Closes the Panel and forgets any pending open or close, as when the screen changes.

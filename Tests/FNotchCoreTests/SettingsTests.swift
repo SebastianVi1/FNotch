@@ -79,25 +79,29 @@ private func scratchDefaults() -> UserDefaults {
 }
 
 @Test func thePanelHasItsDefaultSizeWhenNothingWasChosen() {
-    #expect(Settings(loadingFrom: scratchDefaults()).panelSize == CGSize(width: 440, height: 190))
+    #expect(Settings(loadingFrom: scratchDefaults()).panelSize == .small)
 }
 
 @Test func aChosenPanelSizeIsRememberedByTheNextLaunch() {
     let defaults = scratchDefaults()
     var settings = Settings(loadingFrom: defaults)
-    settings.panelSize = CGSize(width: 600, height: 300)
+    settings.panelSize = .medium
     settings.save(to: defaults)
-    #expect(Settings(loadingFrom: defaults).panelSize == CGSize(width: 600, height: 300))
+    #expect(Settings(loadingFrom: defaults).panelSize == .medium)
 }
 
-@Test func panelSizesOutsideTheRangeAreBroughtBackInside() {
-    var settings = Settings()
-    settings.panelSize = CGSize(width: 1, height: 9000)
-    #expect(settings.panelSize == CGSize(width: 400, height: 400))
+@Test func anUnknownSavedPanelSizeGivesTheDefault() {
     let defaults = scratchDefaults()
-    defaults.set(9000.0, forKey: "panelWidth")
-    defaults.set(-5.0, forKey: "panelHeight")
-    #expect(Settings(loadingFrom: defaults).panelSize == CGSize(width: 800, height: 190))
+    defaults.set("huge", forKey: "panelSize")
+    #expect(Settings(loadingFrom: defaults).panelSize == .small)
+}
+
+@Test func aSavedLargeOrExtraLargeSizeFallsBackToTheDefault() {
+    for removed in ["large", "extraLarge"] {
+        let defaults = scratchDefaults()
+        defaults.set(removed, forKey: "panelSize")
+        #expect(Settings(loadingFrom: defaults).panelSize == .small)
+    }
 }
 
 @Test func onlyBlackAndWhiteDropsColorAndItsBackgroundIsBlackToo() {

@@ -10,12 +10,26 @@ final class AppSettings {
         didSet { values.save(to: .standard) }
     }
 
-    /// True while a size slider is being dragged; never saved.
-    var isResizingPanel = false
+    /// How long the Panel is held open after its size changes.
+    private static let sizeHold = Duration.seconds(2)
 
-    var panelSize: CGSize {
+    /// True for about 2 s after the Panel size changes, so the user sees it; never saved.
+    private(set) var isShowingPanelSize = false
+    @ObservationIgnored private var showingTask: Task<Void, Never>?
+
+    var panelSize: PanelSize {
         get { values.panelSize }
-        set { values.panelSize = newValue }
+        set {
+            guard newValue != values.panelSize else { return }
+            values.panelSize = newValue
+            showingTask?.cancel()
+            isShowingPanelSize = true
+            showingTask = Task {
+                try? await Task.sleep(for: Self.sizeHold)
+                guard !Task.isCancelled else { return }
+                isShowingPanelSize = false
+            }
+        }
     }
 
     var idle: IdleChoice {

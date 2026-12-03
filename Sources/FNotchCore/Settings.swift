@@ -29,17 +29,13 @@ public struct Settings: Equatable, Sendable {
     public var style = Style.solid
     public var idle = IdleChoice.clockAndWave
     public var musicPlayer = true
-    /// Size of the open Panel: X is the width, Y the height. Kept within the allowed ranges.
-    public var panelSize = PanelGeometry.defaultOpenSize {
-        didSet { panelSize = Self.allowed(panelSize) }
-    }
+    public var panelSize = PanelSize.small
 
     private enum Key {
         static let style = "style"
         static let idle = "idle"
         static let musicPlayer = "musicPlayer"
-        static let panelWidth = "panelWidth"
-        static let panelHeight = "panelHeight"
+        static let panelSize = "panelSize"
     }
 
     public init() {}
@@ -55,25 +51,15 @@ public struct Settings: Equatable, Sendable {
         if defaults.object(forKey: Key.musicPlayer) is Bool {
             musicPlayer = defaults.bool(forKey: Key.musicPlayer)
         }
-        var size = panelSize
-        if let width = defaults.object(forKey: Key.panelWidth) as? Double { size.width = width }
-        if let height = defaults.object(forKey: Key.panelHeight) as? Double { size.height = height }
-        panelSize = Self.allowed(size)
+        if let raw = defaults.string(forKey: Key.panelSize), let saved = PanelSize(rawValue: raw) {
+            panelSize = saved
+        }
     }
 
     public func save(to defaults: UserDefaults) {
         defaults.set(style.rawValue, forKey: Key.style)
         defaults.set(idle.rawValue, forKey: Key.idle)
         defaults.set(musicPlayer, forKey: Key.musicPlayer)
-        defaults.set(Double(panelSize.width), forKey: Key.panelWidth)
-        defaults.set(Double(panelSize.height), forKey: Key.panelHeight)
-    }
-
-    private static func allowed(_ size: CGSize) -> CGSize {
-        func clamp(_ value: CGFloat, _ range: ClosedRange<CGFloat>, _ fallback: CGFloat) -> CGFloat {
-            value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : fallback
-        }
-        return CGSize(width: clamp(size.width, PanelGeometry.widthRange, PanelGeometry.defaultOpenSize.width),
-                      height: clamp(size.height, PanelGeometry.heightRange, PanelGeometry.defaultOpenSize.height))
+        defaults.set(panelSize.rawValue, forKey: Key.panelSize)
     }
 }
