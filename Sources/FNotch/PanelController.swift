@@ -8,6 +8,8 @@ final class PanelModel {
     var notchSize = CGSize.zero
     /// Size of the open Panel, as chosen in Settings.
     var panelSize = PanelSize.small
+    /// `panelSize` relative to the smallest preset.
+    var scale: CGFloat { panelSize.scale }
     var content = PanelContent.idle
     /// The decoded album art for `content`; nil when there is none or it cannot be read.
     var artwork: NSImage?
