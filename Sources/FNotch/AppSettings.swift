@@ -10,25 +10,30 @@ final class AppSettings {
         didSet { values.save(to: .standard) }
     }
 
-    /// How long the Panel is held open after its size changes.
-    private static let sizeHold = Duration.seconds(2)
+    /// How long the Panel is held open after its size or the Mirror changes.
+    private static let holdDuration = Duration.seconds(2)
 
-    /// True for about 2 s after the Panel size changes, so the user sees it; never saved.
-    private(set) var isShowingPanelSize = false
-    @ObservationIgnored private var showingTask: Task<Void, Never>?
+    /// True for about 2 s after the Panel size or the Mirror changes, so the user sees it;
+    /// never saved.
+    private(set) var isHoldingPanelOpen = false
+    @ObservationIgnored private var holdTask: Task<Void, Never>?
+
+    private func holdPanelOpen() {
+        holdTask?.cancel()
+        isHoldingPanelOpen = true
+        holdTask = Task {
+            try? await Task.sleep(for: Self.holdDuration)
+            guard !Task.isCancelled else { return }
+            isHoldingPanelOpen = false
+        }
+    }
 
     var panelSize: PanelSize {
         get { values.panelSize }
         set {
             guard newValue != values.panelSize else { return }
             values.panelSize = newValue
-            showingTask?.cancel()
-            isShowingPanelSize = true
-            showingTask = Task {
-                try? await Task.sleep(for: Self.sizeHold)
-                guard !Task.isCancelled else { return }
-                isShowingPanelSize = false
-            }
+            holdPanelOpen()
         }
     }
 
@@ -45,5 +50,14 @@ final class AppSettings {
     var musicPlayer: Bool {
         get { values.musicPlayer }
         set { values.musicPlayer = newValue }
+    }
+
+    var mirror: Bool {
+        get { values.mirror }
+        set {
+            guard newValue != values.mirror else { return }
+            values.mirror = newValue
+            holdPanelOpen()
+        }
     }
 }

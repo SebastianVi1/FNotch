@@ -15,4 +15,12 @@ public enum PanelSize: String, CaseIterable, Sendable {
 
     /// How much bigger than `.small` the Panel is, by width.
     public var scale: CGFloat { size.width / PanelSize.small.size.width }
+
+    /// The width of the Mirror column, which grows with the Panel.
+    public var mirrorWidth: CGFloat { 130 * scale }
+
+    /// The size of the open Panel, wider by the Mirror column while that is added.
+    public func openSize(mirror: Bool) -> CGSize {
+        CGSize(width: size.width + (mirror ? mirrorWidth : 0), height: size.height)
+    }
 }
