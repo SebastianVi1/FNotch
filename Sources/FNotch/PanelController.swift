@@ -32,6 +32,15 @@ final class PanelModel {
     var resume: () -> Void = {}
     /// Brings the app playing the current song to the front.
     var openSource: () -> Void = {}
+    /// Whether the Mirror widget is added, making the Panel wider.
+    var mirrorOn = false
+    /// Whether the Mirror shows the live camera; decided by PanelBehavior.
+    var showsMirror = false
+    /// Size of the open Panel including the Mirror column; kept equal to the window's.
+    var openSize = PanelSize.small.size
+    var toggleMirror: () -> Void = {}
+    /// Touches nothing until `start()`; the controller starts and stops it with `showsMirror`.
+    let camera = Camera()
 }
 
 /// The Panel is non-activating, so its first click must be accepted explicitly; this lets
@@ -84,12 +93,31 @@ final class PanelController {
         model.send = { PlaybackCommander.send($0) }
         model.resume = { [weak self] in self?.resume() }
         model.openSource = { [weak self] in self?.openSource() }
+        model.toggleMirror = { [weak self] in self?.toggleMirror() }
+        // The window needs the wide size from the first placement.
+        behavior.mirrorOn = AppSettings.shared.mirror
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
         observeAppearance()
         observeMusicPlayer()
         observePanelSize()
+        observeMirror()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hideMirror() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hideMirror() }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hideMirror() }
+        }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -149,6 +177,33 @@ final class PanelController {
         apply()
     }
 
+    /// Follows the Mirror switch: resizes the Panel and holds it open briefly, as a size
+    /// change does. Removing the widget hides the mirror.
+    private func observeMirror() {
+        let on = withObservationTracking {
+            AppSettings.shared.mirror
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeMirror() }
+        }
+        guard on != behavior.mirrorOn else { return }
+        behavior.mirrorOn = on
+        placeOnBuiltInScreen()
+        syncModel()
+        apply()
+    }
+
+    private func toggleMirror() {
+        // No geometry means the Panel is hidden; the camera must never run behind it.
+        guard geometry != nil else { return }
+        behavior.toggleMirror()
+        syncModel()
+    }
+
+    private func hideMirror() {
+        behavior.hideMirror()
+        syncModel()
+    }
+
     private func playbackChanged(_ nowPlaying: NowPlaying?) {
         let previous = behavior.nowPlaying
         let previousSong = behavior.lastSong
@@ -174,6 +229,13 @@ final class PanelController {
         assign(\.content, behavior.content)
         assign(\.isPlaying, behavior.nowPlaying?.isPlaying == true)
         assign(\.animatesProgress, behavior.animatesProgress)
+        assign(\.mirrorOn, behavior.mirrorOn)
+        // The one place the camera starts and stops, so every way of clearing it ends here.
+        // Only on a change, so a camera that failed is not retried by every later sync.
+        if model.showsMirror != behavior.showsMirror {
+            model.showsMirror = behavior.showsMirror
+            if behavior.showsMirror { model.camera.start() } else { model.camera.stop() }
+        }
         assign(\.showsBesideNotch, behavior.showsBesideNotch)
         let artwork = behavior.nowPlaying?.artwork
         if artwork != shownArtwork {
@@ -263,7 +325,7 @@ final class PanelController {
     private func observePanelSize() {
         // Reading panelSize is what subscribes to it; its value is read again in `placeOnBuiltInScreen`.
         let (_, showing) = withObservationTracking {
-            (AppSettings.shared.panelSize, AppSettings.shared.isShowingPanelSize)
+            (AppSettings.shared.panelSize, AppSettings.shared.isHoldingPanelOpen)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observePanelSize() }
         }
@@ -282,6 +344,7 @@ final class PanelController {
         guard let screen = builtIn else {
             geometry = nil
             reset()
+            hideMirror()
             window.orderOut(nil)
             return
         }
@@ -291,8 +354,8 @@ final class PanelController {
             notchSize = CGSize(width: screen.frame.width - left.width - right.width,
                                height: screen.safeAreaInsets.top)
         }
-        let new = PanelGeometry(screen: screen.frame, notchSize: notchSize,
-                                openSize: AppSettings.shared.panelSize.size)
+        let openSize = AppSettings.shared.panelSize.openSize(mirror: behavior.mirrorOn)
+        let new = PanelGeometry(screen: screen.frame, notchSize: notchSize, openSize: openSize)
         // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
         if new == geometry && window.isVisible { return }
 
@@ -302,6 +365,7 @@ final class PanelController {
         if !onlyResized { reset() }
         assign(\.notchSize, notchSize)
         assign(\.panelSize, AppSettings.shared.panelSize)
+        assign(\.openSize, openSize)
         window.setFrame(new.open, display: true)
         window.orderFrontRegardless()
         // The pointer may be resting on the new Notch without moving.
