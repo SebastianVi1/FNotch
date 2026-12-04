@@ -62,6 +62,8 @@ struct SettingsView: View {
 
             Section("Widgets") {
                 Toggle("Mirror", isOn: $settings.mirror)
+                Toggle("Calendar", isOn: $settings.calendar)
+                Toggle("Pomodoro", isOn: $settings.pomodoro)
             }
 
             Section("General") {

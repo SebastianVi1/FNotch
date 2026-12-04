@@ -10,7 +10,7 @@ final class AppSettings {
         didSet { values.save(to: .standard) }
     }
 
-    /// How long the Panel is held open after its size or the Mirror changes.
+    /// How long the Panel is held open after its size or a Widget changes, or a Pomodoro phase ends.
     private static let holdDuration = Duration.seconds(2)
 
     /// True for about 2 s after the Panel size or the Mirror changes, so the user sees it;
@@ -18,7 +18,7 @@ final class AppSettings {
     private(set) var isHoldingPanelOpen = false
     @ObservationIgnored private var holdTask: Task<Void, Never>?
 
-    private func holdPanelOpen() {
+    func holdPanelOpen() {
         holdTask?.cancel()
         isHoldingPanelOpen = true
         holdTask = Task {
@@ -57,6 +57,24 @@ final class AppSettings {
         set {
             guard newValue != values.mirror else { return }
             values.mirror = newValue
+            holdPanelOpen()
+        }
+    }
+
+    var calendar: Bool {
+        get { values.calendar }
+        set {
+            guard newValue != values.calendar else { return }
+            values.calendar = newValue
+            holdPanelOpen()
+        }
+    }
+
+    var pomodoro: Bool {
+        get { values.pomodoro }
+        set {
+            guard newValue != values.pomodoro else { return }
+            values.pomodoro = newValue
             holdPanelOpen()
         }
     }

@@ -62,6 +62,17 @@ public struct PanelBehavior: Sendable {
 
     public mutating func hideMirror() { showsMirror = false }
 
+    /// Whether the Calendar widget is added (the setting).
+    public var calendarOn = false
+
+    /// Whether the Calendar may hold events: only while the Panel is open and the widget is
+    /// added. Closing the Panel or removing the widget ends it; nothing else is remembered.
+    public var runsCalendar: Bool { isOpen && calendarOn }
+
+    /// Whether the Pomodoro widget is added (the setting). Unlike the other widgets it does not
+    /// depend on the Panel being open: the timer keeps running while the Panel is closed.
+    public var pomodoroOn = false
+
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? {

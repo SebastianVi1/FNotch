@@ -12,6 +12,7 @@
     <key>LSMinimumSystemVersion</key><string>27.0</string>
     <key>LSUIElement</key><true/>
     <key>NSAppleEventsUsageDescription</key><string>FNotch switches to the Safari tab that is playing your song.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>FNotch shows today's events from your calendars in the notch. It never changes them.</string>
     <key>NSCameraUsageDescription</key><string>FNotch shows you your camera as a mirror in the notch. Nothing is recorded.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
