@@ -11,6 +11,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Licenses" "$app/Contents/Frameworks"
 cp "$(swift build -c release --show-bin-path)/FNotch" "$app/Contents/MacOS/"
 cp Support/Info.plist "$app/Contents/"
+cp Support/AppIcon.icns "$app/Contents/Resources/"
 
 vendor=Vendor/mediaremote-adapter
 fw="$app/Contents/Frameworks/MediaRemoteAdapter.framework"
