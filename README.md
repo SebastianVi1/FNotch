@@ -1,10 +1,41 @@
-# FNotch
+<p align="center">
+  <img src="logos/fnotch-icon.svg" width="160" alt="FNotch icon">
+</p>
 
-A free, fluid Notch app for macOS. Early development.
+<h1 align="center">FNotch</h1>
 
-Requires macOS 27 and Xcode 27. Older versions are not supported yet.
+<p align="center">Your Mac's notch takes up space. Might as well use it.</p>
 
-## Build and run
+FNotch is a free, open source app for macOS. Move your pointer to the notch and a small panel drops down. Move away and it's gone.
+
+<!--
+Demo GIF: save it as docs/demo.gif, then delete this line and the two comment marks around the block below.
+
+<p align="center">
+  <img src="docs/demo.gif" width="600" alt="The FNotch panel opening from the notch">
+</p>
+-->
+
+## What you can do with it
+
+- **Control your music.** See the cover, title and progress, and play, pause or skip. Click the cover to jump to the app that's playing.
+- **See what's playing at a glance.** The cover and a little equalizer sit beside the notch while the panel is closed.
+- **Pick up where you left off.** If you use the YouTube Music app, your last song waits there with a play button.
+- **Check your face before a call.** Turn on the Mirror in Settings and click it to see your camera. Nothing is recorded, and the camera stops when the panel closes.
+- **Check the time.** When nothing is playing you get a clock, a soft wave, or both.
+
+## Make it yours
+
+Open Settings from the gear in the panel or from the menu bar icon.
+
+- Three styles: solid, translucent, or black and white
+- Two panel sizes: small and medium
+- Turn the music player or the Mirror on and off
+- Launch at login
+
+## Install
+
+There's no download yet, so you build it yourself. You need macOS 27 and Xcode 27.
 
 ```sh
 git clone https://github.com/SebastianVi1/FNotch.git
@@ -13,18 +44,18 @@ scripts/make-app.sh
 open build/FNotch.app
 ```
 
-Hover over the Notch to open the Panel. Quit from the menu bar icon.
+Then hover over the notch. To quit, use the menu bar icon.
 
-## Build in Xcode
+FNotch is still young, so expect some rough edges. If you find one, [open an issue](https://github.com/SebastianVi1/FNotch/issues). Ideas are welcome too.
+
+## For developers
 
 Open `Package.swift` in Xcode, choose the `FNotch` scheme and press Run. Run the tests with `swift test` or Product > Test.
 
-A run from Xcode is a bare executable, not an app bundle. The music player and launch at login do not work there: the now-playing adapter is bundled only by `scripts/make-app.sh`, and launch at login needs the app bundle. To try either, build with `scripts/make-app.sh` and open `build/FNotch.app`.
+A run from Xcode is a bare executable, not an app bundle, so the music player and launch at login don't work there. To try them, build with `scripts/make-app.sh` and open `build/FNotch.app`.
 
-## Develop
-
-- **See a change as you type:** open `Sources/FNotch/Previews.swift` in Xcode and show the canvas (Editor > Canvas).
-- **Try it in the real app:** run `scripts/dev.sh`. It rebuilds and reopens FNotch each time you save. Press Control-C to stop.
+- To see changes as you type, open `Sources/FNotch/Previews.swift` and show the canvas (Editor > Canvas).
+- To try them in the real app, run `scripts/dev.sh`. It rebuilds and reopens FNotch each time you save. Press Control-C to stop.
 
 ## License
 
