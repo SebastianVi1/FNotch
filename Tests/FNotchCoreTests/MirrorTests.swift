@@ -47,13 +47,13 @@ private let playing = NowPlaying(title: "Thirteen", artist: "Big Star", isPlayin
 
 @Test func openSizeWithoutMirrorIsThePanelSize() {
     for size in PanelSize.allCases {
-        #expect(size.openSize(mirror: false) == size.size)
+        #expect(size.openSize(widgets: []) == size.size)
     }
 }
 
 @Test func openSizeWithMirrorIsWiderByTheColumnOnly() {
     for size in PanelSize.allCases {
-        let open = size.openSize(mirror: true)
+        let open = size.openSize(widgets: [.mirror])
         #expect(open.width == size.size.width + size.mirrorWidth)
         #expect(open.height == size.size.height)
     }
