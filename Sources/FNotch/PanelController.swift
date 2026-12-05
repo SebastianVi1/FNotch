@@ -39,6 +39,22 @@ final class PanelModel {
     /// Size of the open Panel including the Mirror column; kept equal to the window's.
     var openSize = PanelSize.small.size
     var toggleMirror: () -> Void = {}
+    /// Whether the Calendar widget is added, making the Panel wider.
+    var calendarOn = false
+    /// Does nothing until asked; the controller loads and stops it with the Panel and the setting.
+    /// Views read `calendar.display` and call `tapCalendar`.
+    let calendar = CalendarService()
+    /// A click on the Calendar column. Ignored unless the Panel is open and the widget added.
+    var tapCalendar: () -> Void = {}
+    /// Whether the Pomodoro widget is added, making the Panel wider.
+    var pomodoroOn = false
+    /// The timer keeps running while the Panel is closed. Views read `pomodoro.display` and call
+    /// `togglePomodoro` / `resetPomodoro`.
+    let pomodoro = PomodoroService()
+    /// A click on the Pomodoro column. Ignored unless the widget is added.
+    var togglePomodoro: () -> Void = {}
+    /// Back to focus, ready. Ignored unless the widget is added.
+    var resetPomodoro: () -> Void = {}
     /// Touches nothing until `start()`; the controller starts and stops it with `showsMirror`.
     let camera = Camera()
 }
@@ -59,6 +75,8 @@ final class PanelController {
     private let window: NSPanel
     private var geometry: PanelGeometry?
     private var behavior = PanelBehavior()
+    /// Whether the Calendar was last told the Panel is open with the widget added.
+    private var calendarRuns = false
     private var wake: Task<Void, Never>?
     private var scheduledDue: Double?
     private var monitors: [Any] = []
@@ -94,8 +112,24 @@ final class PanelController {
         model.resume = { [weak self] in self?.resume() }
         model.openSource = { [weak self] in self?.openSource() }
         model.toggleMirror = { [weak self] in self?.toggleMirror() }
+        model.tapCalendar = { [weak self] in self?.tapCalendar() }
+        model.togglePomodoro = { [weak self] in
+            guard let self, self.behavior.pomodoroOn else { return }
+            self.model.pomodoro.toggle()
+        }
+        model.resetPomodoro = { [weak self] in
+            guard let self, self.behavior.pomodoroOn else { return }
+            self.model.pomodoro.reset()
+        }
+        // Opens the Panel for the usual 2 s so the user sees the phase change. Only while added.
+        model.pomodoro.onPhaseEnded = { [weak self] in
+            guard let self, self.behavior.pomodoroOn else { return }
+            AppSettings.shared.holdPanelOpen()
+        }
         // The window needs the wide size from the first placement.
         behavior.mirrorOn = AppSettings.shared.mirror
+        behavior.calendarOn = AppSettings.shared.calendar
+        behavior.pomodoroOn = AppSettings.shared.pomodoro
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
@@ -103,20 +137,22 @@ final class PanelController {
         observeMusicPlayer()
         observePanelSize()
         observeMirror()
+        observeCalendar()
+        observePomodoro()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hideMirror() }
+            MainActor.assumeIsolated { self?.stopWidgets() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hideMirror() }
+            MainActor.assumeIsolated { self?.stopWidgets() }
         }
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hideMirror() }
+            MainActor.assumeIsolated { self?.stopWidgets() }
         }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -192,6 +228,42 @@ final class PanelController {
         apply()
     }
 
+    /// Follows the Calendar switch: resizes the Panel and holds it open briefly. Removing the
+    /// widget drops its events; adding it starts nothing (the sync loads only if access was given).
+    private func observeCalendar() {
+        let on = withObservationTracking {
+            AppSettings.shared.calendar
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeCalendar() }
+        }
+        guard on != behavior.calendarOn else { return }
+        behavior.calendarOn = on
+        placeOnBuiltInScreen()
+        syncModel()
+        apply()
+    }
+
+    /// Follows the Pomodoro switch: resizes the Panel and holds it open briefly. Removing the
+    /// widget resets the timer and stops its ticking; adding it starts nothing.
+    private func observePomodoro() {
+        let on = withObservationTracking {
+            AppSettings.shared.pomodoro
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observePomodoro() }
+        }
+        guard on != behavior.pomodoroOn else { return }
+        behavior.pomodoroOn = on
+        if !on { model.pomodoro.stop() }
+        placeOnBuiltInScreen()
+        syncModel()
+        apply()
+    }
+
+    private func tapCalendar() {
+        guard geometry != nil, behavior.runsCalendar else { return }
+        model.calendar.tap()
+    }
+
     private func toggleMirror() {
         // No geometry means the Panel is hidden; the camera must never run behind it.
         guard geometry != nil else { return }
@@ -199,8 +271,13 @@ final class PanelController {
         syncModel()
     }
 
-    private func hideMirror() {
+    /// Everything a click started stops: the mirror and the calendar's events. Used when the
+    /// display sleeps, the screen locks, the user switches, or the built-in screen goes away.
+    /// The Pomodoro is left out on purpose: it is a clock the user started, and only the user
+    /// (pause or reset) or removing the widget stops it.
+    private func stopWidgets() {
         behavior.hideMirror()
+        model.calendar.stop()
         syncModel()
     }
 
@@ -230,6 +307,14 @@ final class PanelController {
         assign(\.isPlaying, behavior.nowPlaying?.isPlaying == true)
         assign(\.animatesProgress, behavior.animatesProgress)
         assign(\.mirrorOn, behavior.mirrorOn)
+        assign(\.calendarOn, behavior.calendarOn)
+        assign(\.pomodoroOn, behavior.pomodoroOn)
+        // The one place the calendar loads and drops, so closing the Panel and removing the
+        // widget both end here. Opening with access already given reads today's events.
+        if calendarRuns != behavior.runsCalendar {
+            calendarRuns = behavior.runsCalendar
+            if calendarRuns { model.calendar.panelOpened() } else { model.calendar.stop() }
+        }
         // The one place the camera starts and stops, so every way of clearing it ends here.
         // Only on a change, so a camera that failed is not retried by every later sync.
         if model.showsMirror != behavior.showsMirror {
@@ -344,7 +429,7 @@ final class PanelController {
         guard let screen = builtIn else {
             geometry = nil
             reset()
-            hideMirror()
+            stopWidgets()
             window.orderOut(nil)
             return
         }
@@ -354,7 +439,7 @@ final class PanelController {
             notchSize = CGSize(width: screen.frame.width - left.width - right.width,
                                height: screen.safeAreaInsets.top)
         }
-        let openSize = AppSettings.shared.panelSize.openSize(mirror: behavior.mirrorOn)
+        let openSize = AppSettings.shared.panelSize.openSize(widgets: widgets)
         let new = PanelGeometry(screen: screen.frame, notchSize: notchSize, openSize: openSize)
         // Screen notifications arrive for many reasons; leave an unchanged Panel alone.
         if new == geometry && window.isVisible { return }
@@ -370,6 +455,15 @@ final class PanelController {
         window.orderFrontRegardless()
         // The pointer may be resting on the new Notch without moving.
         evaluatePointer()
+    }
+
+    /// The Widgets that are added, which decide the Panel's width.
+    private var widgets: Set<Widget> {
+        var added = Set<Widget>()
+        if behavior.mirrorOn { added.insert(.mirror) }
+        if behavior.calendarOn { added.insert(.calendar) }
+        if behavior.pomodoroOn { added.insert(.pomodoro) }
+        return added
     }
 
     /// Closes the Panel and forgets any pending change.

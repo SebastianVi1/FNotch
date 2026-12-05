@@ -19,8 +19,24 @@ public enum PanelSize: String, CaseIterable, Sendable {
     /// The width of the Mirror column, which grows with the Panel.
     public var mirrorWidth: CGFloat { 130 * scale }
 
-    /// The size of the open Panel, wider by the Mirror column while that is added.
-    public func openSize(mirror: Bool) -> CGSize {
-        CGSize(width: size.width + (mirror ? mirrorWidth : 0), height: size.height)
+    /// The width of the Calendar column, which grows with the Panel.
+    public var calendarWidth: CGFloat { 170 * scale }
+
+    /// The width of the Pomodoro column, which grows with the Panel.
+    public var pomodoroWidth: CGFloat { 120 * scale }
+
+    /// The width of one Widget's column (its divider included).
+    public func width(of widget: Widget) -> CGFloat {
+        switch widget {
+        case .mirror: mirrorWidth
+        case .calendar: calendarWidth
+        case .pomodoro: pomodoroWidth
+        }
+    }
+
+    /// The size of the open Panel, wider by the column of each Widget that is added.
+    public func openSize(widgets: Set<Widget>) -> CGSize {
+        let extra = Widget.allCases.reduce(CGFloat(0)) { $0 + (widgets.contains($1) ? width(of: $1) : 0) }
+        return CGSize(width: size.width + extra, height: size.height)
     }
 }
