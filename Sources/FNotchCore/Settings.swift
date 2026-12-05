@@ -31,6 +31,8 @@ public struct Settings: Equatable, Sendable {
     public var musicPlayer = true
     public var panelSize = PanelSize.small
     public var mirror = false
+    public var calendar = false
+    public var pomodoro = false
 
     private enum Key {
         static let style = "style"
@@ -38,6 +40,8 @@ public struct Settings: Equatable, Sendable {
         static let musicPlayer = "musicPlayer"
         static let panelSize = "panelSize"
         static let mirror = "mirror"
+        static let calendar = "calendar"
+        static let pomodoro = "pomodoro"
     }
 
     public init() {}
@@ -59,6 +63,12 @@ public struct Settings: Equatable, Sendable {
         if defaults.object(forKey: Key.mirror) is Bool {
             mirror = defaults.bool(forKey: Key.mirror)
         }
+        if defaults.object(forKey: Key.calendar) is Bool {
+            calendar = defaults.bool(forKey: Key.calendar)
+        }
+        if defaults.object(forKey: Key.pomodoro) is Bool {
+            pomodoro = defaults.bool(forKey: Key.pomodoro)
+        }
     }
 
     public func save(to defaults: UserDefaults) {
@@ -67,5 +77,7 @@ public struct Settings: Equatable, Sendable {
         defaults.set(musicPlayer, forKey: Key.musicPlayer)
         defaults.set(panelSize.rawValue, forKey: Key.panelSize)
         defaults.set(mirror, forKey: Key.mirror)
+        defaults.set(calendar, forKey: Key.calendar)
+        defaults.set(pomodoro, forKey: Key.pomodoro)
     }
 }

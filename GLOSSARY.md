@@ -32,3 +32,9 @@ An optional column of the open **Panel** that the user adds or removes in **Sett
 
 **Mirror**:
 The **Widget** that shows the live camera, only while the user asks for it.
+
+**Calendar**:
+The **Widget** that lists today's events from the user's calendars.
+
+**Pomodoro**:
+The **Widget** with a focus timer that alternates 25 minutes of focus and 5 minutes of break.

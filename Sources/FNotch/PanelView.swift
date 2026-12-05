@@ -41,32 +41,43 @@ struct PanelView: View {
         .ignoresSafeArea()
     }
 
-    /// The player or Idle view at the Panel size, then, while the Mirror is added, a divider
-    /// and the Mirror column, which together take exactly the Mirror's width. With the
-    /// Mirror, the Idle view's glow is drawn once across the whole Panel, so it does not end
-    /// at the divider.
+    /// The player or Idle view at the Panel size, then a divider and a column for each added
+    /// Widget (Mirror, Calendar, then Pomodoro), each taking exactly its width. With any Widget, the
+    /// Idle view's glow is drawn once across the whole Panel, so it does not end at a divider.
     private var content: some View {
         let width = model.panelSize.size.width
+        let hasWidgets = model.mirrorOn || model.calendarOn || model.pomodoroOn
         return ZStack {
-            if model.mirrorOn, case .idle = model.content, model.style.showsGlow {
+            if hasWidgets, case .idle = model.content, model.style.showsGlow {
                 Glow()
             }
             HStack(spacing: 0) {
-                PanelContentView(model: model, drawsGlow: !model.mirrorOn)
+                PanelContentView(model: model, drawsGlow: !hasWidgets)
                     .frame(width: width)
                 if model.mirrorOn {
-                    HStack(spacing: 0) {
-                        Rectangle().fill(.white.opacity(0.12))
-                            .frame(width: 1)
-                            .padding(.vertical, 12 * model.scale)
-                            .accessibilityHidden(true)
-                        MirrorView(model: model)
-                            .frame(width: model.panelSize.mirrorWidth - 1)
-                    }
-                    .frame(width: model.panelSize.mirrorWidth)
+                    column(width: model.panelSize.mirrorWidth) { MirrorView(model: model) }
+                }
+                if model.calendarOn {
+                    column(width: model.panelSize.calendarWidth) { CalendarView(model: model) }
+                }
+                if model.pomodoroOn {
+                    column(width: model.panelSize.pomodoroWidth) { PomodoroView(model: model) }
                 }
             }
         }
+    }
+
+    /// A divider and a Widget's column, which together take exactly `width`.
+    private func column<Column: View>(width: CGFloat, @ViewBuilder _ column: () -> Column) -> some View {
+        HStack(spacing: 0) {
+            Rectangle().fill(.white.opacity(0.12))
+                .frame(width: 1)
+                .padding(.vertical, 12 * model.scale)
+                .accessibilityHidden(true)
+            column()
+                .frame(width: width - 1)
+        }
+        .frame(width: width)
     }
 
     /// Side inset shared with the content below.
