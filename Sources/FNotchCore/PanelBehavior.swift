@@ -13,8 +13,21 @@ public struct PanelBehavior: Sendable {
 
     public private(set) var isOpen = false {
         didSet {
-            if !isOpen { showsMirror = false }
+            if !isOpen {
+                showsMirror = false
+                section = .home
+            }
         }
+    }
+
+    /// The section the open Panel shows. Every close returns it to Home, so reopening never
+    /// lands on another section.
+    public private(set) var section = PanelSection.home
+
+    /// Shows a section; used by the navbar while the Panel is open.
+    public mutating func show(_ section: PanelSection) {
+        guard isOpen else { return }
+        self.section = section
     }
     /// What the user chose the Idle view to show.
     public var idle = IdleChoice.clockAndWave
@@ -79,6 +92,15 @@ public struct PanelBehavior: Sendable {
 
     /// The order of the Widget columns, left to right (the setting).
     public var widgetOrder = Widget.allCases
+
+    /// Where the title and artist show beside or below the closed Notch (the setting).
+    public var subtitlePlacement = SubtitlePlacement.off
+
+    /// The subtitle while the closed Panel shows the art and equalizer; nil otherwise.
+    public var subtitle: String? {
+        guard subtitlePlacement != .off, showsBesideNotch else { return nil }
+        return nowPlaying?.subtitleLine
+    }
 
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.

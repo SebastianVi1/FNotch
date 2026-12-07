@@ -57,6 +57,15 @@ final class PanelModel {
     var clipboardNotesOn = false
     /// The order of the Widget columns, left to right, set in Settings.
     var widgetOrder = Widget.allCases
+    /// Where the song's title and artist show beside or below the closed Notch, set in Settings.
+    var subtitlePlacement = SubtitlePlacement.off
+    /// The subtitle text, nil when none is shown; decided by PanelBehavior.
+    var subtitle: String?
+    /// The section the open Panel shows; set by the navbar through `showSection`.
+    var section = PanelSection.home
+    var showSection: (PanelSection) -> Void = { _ in }
+    /// Sends files with AirDrop; false when it could not start.
+    var sendAirDrop: ([URL]) -> Bool = { _ in false }
     /// Saved clipboard text. Does nothing until asked; views read `clipboardNotes.notes`.
     let clipboardNotes = ClipboardNotesService()
     /// Whether a Widget is added (its setting is on).
@@ -134,6 +143,12 @@ final class PanelController {
         model.resume = { [weak self] in self?.resume() }
         model.openSource = { [weak self] in self?.openSource() }
         model.toggleMirror = { [weak self] in self?.toggleMirror() }
+        model.showSection = { [weak self] section in
+            guard let self else { return }
+            self.behavior.show(section)
+            self.syncModel()
+        }
+        model.sendAirDrop = { AirDropService.send($0) }
         model.tapCalendar = { [weak self] in self?.tapCalendar() }
         model.togglePomodoro = { [weak self] in
             guard let self, self.behavior.pomodoroOn else { return }
@@ -166,6 +181,7 @@ final class PanelController {
         behavior.pomodoroOn = AppSettings.shared.pomodoro
         behavior.clipboardNotesOn = AppSettings.shared.clipboardNotes
         behavior.widgetOrder = AppSettings.shared.widgetOrder
+        behavior.subtitlePlacement = AppSettings.shared.subtitle
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
@@ -177,6 +193,7 @@ final class PanelController {
         observePomodoro()
         observeClipboardNotes()
         observeWidgetOrder()
+        observeSubtitle()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -324,6 +341,18 @@ final class PanelController {
         syncModel()
     }
 
+    /// Follows the subtitle setting. Only what the closed Panel draws changes, so the size stays.
+    private func observeSubtitle() {
+        let placement = withObservationTracking {
+            AppSettings.shared.subtitle
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeSubtitle() }
+        }
+        guard placement != behavior.subtitlePlacement else { return }
+        behavior.subtitlePlacement = placement
+        syncModel()
+    }
+
     private func tapCalendar() {
         guard geometry != nil, behavior.runsCalendar else { return }
         model.calendar.tap()
@@ -376,6 +405,7 @@ final class PanelController {
         assign(\.pomodoroOn, behavior.pomodoroOn)
         assign(\.clipboardNotesOn, behavior.clipboardNotesOn)
         assign(\.widgetOrder, behavior.widgetOrder)
+        assign(\.section, behavior.section)
         // The one place the calendar loads and drops, so closing the Panel and removing the
         // widget both end here. Opening with access already given reads today's events.
         if calendarRuns != behavior.runsCalendar {
@@ -389,6 +419,8 @@ final class PanelController {
             if behavior.showsMirror { model.camera.start() } else { model.camera.stop() }
         }
         assign(\.showsBesideNotch, behavior.showsBesideNotch)
+        assign(\.subtitlePlacement, behavior.subtitlePlacement)
+        assign(\.subtitle, behavior.subtitle)
         let artwork = behavior.nowPlaying?.artwork
         if artwork != shownArtwork {
             shownArtwork = artwork
