@@ -33,6 +33,7 @@ public struct Settings: Equatable, Sendable {
     public var mirror = false
     public var calendar = false
     public var pomodoro = false
+    public var clipboardNotes = false
 
     private enum Key {
         static let style = "style"
@@ -42,6 +43,7 @@ public struct Settings: Equatable, Sendable {
         static let mirror = "mirror"
         static let calendar = "calendar"
         static let pomodoro = "pomodoro"
+        static let clipboardNotes = "clipboardNotes"
     }
 
     public init() {}
@@ -69,6 +71,9 @@ public struct Settings: Equatable, Sendable {
         if defaults.object(forKey: Key.pomodoro) is Bool {
             pomodoro = defaults.bool(forKey: Key.pomodoro)
         }
+        if defaults.object(forKey: Key.clipboardNotes) is Bool {
+            clipboardNotes = defaults.bool(forKey: Key.clipboardNotes)
+        }
     }
 
     public func save(to defaults: UserDefaults) {
@@ -79,5 +84,6 @@ public struct Settings: Equatable, Sendable {
         defaults.set(mirror, forKey: Key.mirror)
         defaults.set(calendar, forKey: Key.calendar)
         defaults.set(pomodoro, forKey: Key.pomodoro)
+        defaults.set(clipboardNotes, forKey: Key.clipboardNotes)
     }
 }

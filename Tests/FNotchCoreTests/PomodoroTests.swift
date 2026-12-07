@@ -81,8 +81,8 @@ private func running(_ phase: PomodoroPhase = .focus) -> PomodoroTimer {
 
 // MARK: Size
 
-@Test func widgetsAreOrderedMirrorCalendarThenPomodoro() {
-    #expect(Widget.allCases == [.mirror, .calendar, .pomodoro])
+@Test func widgetsAreOrderedMirrorCalendarPomodoroThenClipboardNotes() {
+    #expect(Widget.allCases == [.mirror, .calendar, .pomodoro, .clipboardNotes])
 }
 
 @Test func pomodoroWidthIs120TimesTheScale() {
@@ -111,10 +111,10 @@ private func running(_ phase: PomodoroPhase = .focus) -> PomodoroTimer {
     }
 }
 
-@Test func allThreeWidgetsAre984AtMedium() {
-    #expect(PanelSize.small.openSize(widgets: Set(Widget.allCases)).width == CGFloat(820))
-    // The scale is 1.2, so the sum is 984 only up to floating point.
-    #expect(abs(PanelSize.medium.openSize(widgets: Set(Widget.allCases)).width - 984) < 0.001)
+@Test func allFourWidgetsAre1164AtMedium() {
+    #expect(PanelSize.small.openSize(widgets: Set(Widget.allCases)).width == CGFloat(970))
+    // The scale is 1.2, so the sum is 1164 only up to floating point.
+    #expect(abs(PanelSize.medium.openSize(widgets: Set(Widget.allCases)).width - 1164) < 0.001)
 }
 
 // MARK: Phases

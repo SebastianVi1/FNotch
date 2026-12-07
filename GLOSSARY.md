@@ -38,3 +38,7 @@ The **Widget** that lists today's events from the user's calendars.
 
 **Pomodoro**:
 The **Widget** with a focus timer that alternates 25 minutes of focus and 5 minutes of break.
+
+**Clipboard notes**:
+The **Widget** that keeps the text the user saves from the clipboard, and copies a saved note back when clicked.
+_Avoid_: Clipboard history, snippets

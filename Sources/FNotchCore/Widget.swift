@@ -3,4 +3,5 @@ public enum Widget: CaseIterable, Hashable, Sendable {
     case mirror
     case calendar
     case pomodoro
+    case clipboardNotes
 }
