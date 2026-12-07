@@ -70,84 +70,102 @@ struct CalendarColumn: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Loading today's events")
         case .today(let items):
-            if items.isEmpty {
-                Button(action: onTap) {
-                    Text("Nothing today")
-                        .font(.system(size: 10 * s))
-                        .foregroundStyle(.white.opacity(0.75))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2).minimumScaleFactor(0.8)
-                        .padding(.horizontal, 4 * s)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(.white.opacity(0.07))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Nothing today")
-                .accessibilityHint("Hides today's events")
-            } else {
-                list(items)
-            }
+            month(items)
         case .denied:
             deniedTile
         }
     }
 
-    /// Today's date, then the events. The clock ticks once a minute so ended ones dim.
-    private func list(_ items: [CalendarItem]) -> some View {
+    /// The month as a grid of days, today filled in, and a line for the next event today.
+    /// The clock ticks once a minute so the day and the next event stay current.
+    private func month(_ items: [CalendarItem]) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let now = context.date
-            VStack(alignment: .leading, spacing: 0) {
-                Text(now, format: .dateTime.weekday(.abbreviated).day())
+            let grid = CalendarMonth(containing: now)
+            VStack(spacing: 3 * s) {
+                Text(now, format: .dateTime.month(.wide).year())
                     .font(.system(size: 11 * s, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1)
-                    .padding(.horizontal, 10 * s)
-                    .padding(.top, 8 * s)
-                    .padding(.bottom, 4 * s)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 5 * s) {
-                        ForEach(items) { item in
-                            row(item, ended: CalendarItems.hasEnded(item, now: now))
-                        }
+                HStack(spacing: 0) {
+                    ForEach(Array(grid.weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                        Text(symbol)
+                            .frame(maxWidth: .infinity)
                     }
-                    .padding(.horizontal, 10 * s)
-                    .padding(.bottom, 8 * s)
                 }
-                .scrollIndicators(.hidden)
+                .font(.system(size: 8 * s, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+                .accessibilityHidden(true)
+                VStack(spacing: 0) {
+                    ForEach(Array(grid.weeks.enumerated()), id: \.offset) { _, week in
+                        HStack(spacing: 0) {
+                            ForEach(Array(week.enumerated()), id: \.offset) { _, day in
+                                dayCell(day)
+                            }
+                        }
+                        .frame(maxHeight: .infinity)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                footer(items, now: now)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 8 * s)
+            .padding(.vertical, 6 * s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.white.opacity(0.07))
-            // A tap gesture, not a Button, so the ScrollView keeps its scrolling.
+            // A tap gesture, not a Button, so nothing else on the tile competes with it.
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Calendar, today")
-            .accessibilityHint("Hides today's events")
+            .accessibilityLabel("Calendar, \(now.formatted(.dateTime.month(.wide).year()))")
+            .accessibilityHint("Hides the calendar")
         }
     }
 
-    private func row(_ item: CalendarItem, ended: Bool) -> some View {
-        let time = item.isAllDay ? "All day" : item.start.formatted(date: .omitted, time: .shortened)
-        return HStack(spacing: 5 * s) {
-            Circle().fill(dot(item.colorHex))
-                .frame(width: 6 * s, height: 6 * s)
-            Text(time)
-                .font(.system(size: 9 * s))
+    private func dayCell(_ day: CalendarMonth.Day?) -> some View {
+        let isToday = day?.isToday == true
+        return ZStack {
+            if isToday {
+                Circle().fill(.white.opacity(0.9))
+                    .frame(width: 14 * s, height: 14 * s)
+            }
+            Text(day.map { "\($0.number)" } ?? "")
+                .font(.system(size: 8.5 * s, weight: isToday ? .bold : .regular))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.6))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(width: 42 * s, alignment: .leading)
-            Text(item.title)
-                .font(.system(size: 10 * s, weight: .medium))
-                .foregroundStyle(.white)
-                .lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 0)
+                .foregroundStyle(isToday ? Color.black : .white.opacity(0.85))
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
-        .opacity(ended ? 0.4 : 1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.title), \(time)\(ended ? ", ended" : "")")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+
+    /// The next event today (or what is left of today), with its calendar's color.
+    @ViewBuilder
+    private func footer(_ items: [CalendarItem], now: Date) -> some View {
+        if items.isEmpty {
+            Text("Nothing today")
+                .font(.system(size: 9 * s))
+                .foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1).minimumScaleFactor(0.7)
+        } else if let next = items.first(where: { !CalendarItems.hasEnded($0, now: now) }) {
+            let time = next.isAllDay ? "All day" : next.start.formatted(date: .omitted, time: .shortened)
+            HStack(spacing: 4 * s) {
+                Circle().fill(dot(next.colorHex))
+                    .frame(width: 5 * s, height: 5 * s)
+                Text("\(time)  \(next.title)")
+                    .font(.system(size: 9 * s, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1).truncationMode(.tail)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Next: \(next.title), \(time)")
+        } else {
+            Text("No more events today")
+                .font(.system(size: 9 * s))
+                .foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 
     /// The calendar's color; gray in Black and white.
