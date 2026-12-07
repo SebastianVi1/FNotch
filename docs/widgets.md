@@ -2,7 +2,7 @@
 
 A **Widget** is an optional column of the open **Panel**. It sits to the right of the player
 (or the **Idle view**), is off by default, and is added or removed in **Settings**, in the
-"Widgets" section. Today there are three: the **Mirror**, the **Calendar** and the **Pomodoro**.
+"Widgets" section. Today there are four: the **Mirror**, the **Calendar**, the **Pomodoro** and the **Clipboard notes**.
 
 ## How the Panel lays out Widgets
 
@@ -10,7 +10,7 @@ A **Widget** is an optional column of the open **Panel**. It sits to the right o
 - Each added Widget adds its own width on the right, multiplied by the Panel's scale
   (`PanelSize.scale`). The Mirror's is `PanelSize.mirrorWidth`, 130 x scale; the Calendar's
   is `PanelSize.calendarWidth`, 170 x scale; the Pomodoro's is `PanelSize.pomodoroWidth`,
-  120 x scale.
+  120 x scale; the Clipboard notes' is `PanelSize.clipboardWidth`, 150 x scale.
 - The height is fixed by the Panel size. A Widget fits that height; it never makes the Panel taller.
 - The Panel stays centered on the **Notch**. The settings gear and the clock move with the
   new edges because the top strip is laid out from the full open width.
@@ -22,12 +22,12 @@ A **Widget** is an optional column of the open **Panel**. It sits to the right o
 - Removed means gone: with the Widget off, its views are not in the view tree and
   `openSize` is the plain Panel size, so the Panel is exactly as it was.
 - Columns have a fixed order, left to right: player/Idle view, then the Widgets in the
-  order of the `Widget` enum's cases (Mirror, then Calendar, then Pomodoro). A thin divider sits before each column and counts as
+  order of the `Widget` enum's cases (Mirror, then Calendar, then Pomodoro, then Clipboard notes). A thin divider sits before each column and counts as
   part of that column's width.
 - Maximum: the total width must fit the screen. Nothing enforces this today. With one
   Widget (Medium is 480 + 156 = 636 pt, or 480 + 204 = 684 pt with the Calendar) it cannot
   go wrong; with Mirror and Calendar, Medium is 480 + 156 + 204 = 840 pt; with all three Widgets it is
-  480 + 156 + 204 + 144 = 984 pt. It must be handled before many
+  480 + 156 + 204 + 144 + 180 = 1164 pt. It must be handled before many
   Widgets exist, for example by limiting the choices in Settings or by refusing a Widget
   that does not fit the smallest screen.
 
@@ -54,6 +54,10 @@ A **Widget** is an optional column of the open **Panel**. It sits to the right o
   change) and switches to the other phase, ready: it never starts the next phase itself. It
   ticks once a second only while running; with nothing running there is no work at all. Adding
   the Widget starts nothing.
+- The Clipboard notes read the clipboard only when the user presses Paste, and copy only when
+  the user clicks a note. Nothing is watched, so the widget does no work while shown. Its
+  notes are saved (in `UserDefaults`, at most 20 of up to 2,000 characters each) and are kept
+  when the widget is removed; only the cross on a note deletes it.
 - Permission is asked on the first click, not at launch. If the Panel closes before the
   answer arrives, the work does not start.
 - Every state has a way back to rest: a click anywhere on a message tile turns the Widget off (a button on the tile, such as
@@ -79,6 +83,12 @@ The Pomodoro has no permission and no Panel-open state: `Settings.pomodoro`,
 `PanelSize.pomodoroWidth`, `PanelBehavior.pomodoroOn` (added; no `runs` flag), `Pomodoro.swift`
 (`PomodoroPhase`, `PomodoroRun`, `PomodoroTimer`, `PomodoroDisplay`, all pure) and
 `PomodoroService.swift`. The controller does not put it in `stopWidgets()`.
+
+The Clipboard notes follow the same pattern without a state flag: `Settings.clipboardNotes`,
+`PanelSize.clipboardWidth`, `PanelBehavior.clipboardNotesOn`, `ClipboardNotes.swift` (the pure
+list: newest first, trimmed, no repeats, capped), `ClipboardNotesService.swift` (the pasteboard
+and saving, reading only on a click) and `ClipboardNotesView.swift`. Nothing is stopped on close
+because nothing runs.
 
 The Calendar follows the same pattern: `Settings.calendar`, `PanelSize.calendarWidth`,
 `PanelBehavior.calendarOn` and `runsCalendar` (open and added), `CalendarService.swift`

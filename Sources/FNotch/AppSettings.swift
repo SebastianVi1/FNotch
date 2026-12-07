@@ -78,4 +78,13 @@ final class AppSettings {
             holdPanelOpen()
         }
     }
+
+    var clipboardNotes: Bool {
+        get { values.clipboardNotes }
+        set {
+            guard newValue != values.clipboardNotes else { return }
+            values.clipboardNotes = newValue
+            holdPanelOpen()
+        }
+    }
 }

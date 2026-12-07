@@ -42,11 +42,12 @@ struct PanelView: View {
     }
 
     /// The player or Idle view at the Panel size, then a divider and a column for each added
-    /// Widget (Mirror, Calendar, then Pomodoro), each taking exactly its width. With any Widget, the
-    /// Idle view's glow is drawn once across the whole Panel, so it does not end at a divider.
+    /// Widget (Mirror, Calendar, Pomodoro, then Clipboard notes), each taking exactly its width.
+    /// With any Widget, the Idle view's glow is drawn once across the whole Panel, so it does not
+    /// end at a divider.
     private var content: some View {
         let width = model.panelSize.size.width
-        let hasWidgets = model.mirrorOn || model.calendarOn || model.pomodoroOn
+        let hasWidgets = model.mirrorOn || model.calendarOn || model.pomodoroOn || model.clipboardNotesOn
         return ZStack {
             if hasWidgets, case .idle = model.content, model.style.showsGlow {
                 Glow()
@@ -62,6 +63,9 @@ struct PanelView: View {
                 }
                 if model.pomodoroOn {
                     column(width: model.panelSize.pomodoroWidth) { PomodoroView(model: model) }
+                }
+                if model.clipboardNotesOn {
+                    column(width: model.panelSize.clipboardWidth) { ClipboardNotesView(model: model) }
                 }
             }
         }

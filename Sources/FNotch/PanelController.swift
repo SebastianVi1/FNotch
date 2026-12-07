@@ -53,6 +53,16 @@ final class PanelModel {
     let pomodoro = PomodoroService()
     /// A click on the Pomodoro column. Ignored unless the widget is added.
     var togglePomodoro: () -> Void = {}
+    /// Whether the Clipboard notes widget is added, making the Panel wider.
+    var clipboardNotesOn = false
+    /// Saved clipboard text. Does nothing until asked; views read `clipboardNotes.notes`.
+    let clipboardNotes = ClipboardNotesService()
+    /// Presses Paste: saves the clipboard's text, false when there was none. Ignored unless added.
+    var saveClipboardNote: () -> Bool = { false }
+    /// A click on a note: puts it on the clipboard. Ignored unless the widget is added.
+    var copyClipboardNote: (String) -> Void = { _ in }
+    /// The cross on a note. Ignored unless the widget is added.
+    var removeClipboardNote: (String) -> Void = { _ in }
     /// Back to focus, ready. Ignored unless the widget is added.
     var resetPomodoro: () -> Void = {}
     /// Touches nothing until `start()`; the controller starts and stops it with `showsMirror`.
@@ -121,6 +131,18 @@ final class PanelController {
             guard let self, self.behavior.pomodoroOn else { return }
             self.model.pomodoro.reset()
         }
+        model.saveClipboardNote = { [weak self] in
+            guard let self, self.behavior.clipboardNotesOn else { return false }
+            return self.model.clipboardNotes.saveFromClipboard()
+        }
+        model.copyClipboardNote = { [weak self] note in
+            guard let self, self.behavior.clipboardNotesOn else { return }
+            self.model.clipboardNotes.copy(note)
+        }
+        model.removeClipboardNote = { [weak self] note in
+            guard let self, self.behavior.clipboardNotesOn else { return }
+            self.model.clipboardNotes.remove(note)
+        }
         // Opens the Panel for the usual 2 s so the user sees the phase change. Only while added.
         model.pomodoro.onPhaseEnded = { [weak self] in
             guard let self, self.behavior.pomodoroOn else { return }
@@ -130,6 +152,7 @@ final class PanelController {
         behavior.mirrorOn = AppSettings.shared.mirror
         behavior.calendarOn = AppSettings.shared.calendar
         behavior.pomodoroOn = AppSettings.shared.pomodoro
+        behavior.clipboardNotesOn = AppSettings.shared.clipboardNotes
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
@@ -139,6 +162,7 @@ final class PanelController {
         observeMirror()
         observeCalendar()
         observePomodoro()
+        observeClipboardNotes()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -259,6 +283,21 @@ final class PanelController {
         apply()
     }
 
+    /// Follows the Clipboard notes switch: resizes the Panel and holds it open briefly. Removing
+    /// the widget keeps the notes; adding it reads nothing, since only Paste reads the clipboard.
+    private func observeClipboardNotes() {
+        let on = withObservationTracking {
+            AppSettings.shared.clipboardNotes
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeClipboardNotes() }
+        }
+        guard on != behavior.clipboardNotesOn else { return }
+        behavior.clipboardNotesOn = on
+        placeOnBuiltInScreen()
+        syncModel()
+        apply()
+    }
+
     private func tapCalendar() {
         guard geometry != nil, behavior.runsCalendar else { return }
         model.calendar.tap()
@@ -309,6 +348,7 @@ final class PanelController {
         assign(\.mirrorOn, behavior.mirrorOn)
         assign(\.calendarOn, behavior.calendarOn)
         assign(\.pomodoroOn, behavior.pomodoroOn)
+        assign(\.clipboardNotesOn, behavior.clipboardNotesOn)
         // The one place the calendar loads and drops, so closing the Panel and removing the
         // widget both end here. Opening with access already given reads today's events.
         if calendarRuns != behavior.runsCalendar {
@@ -463,6 +503,7 @@ final class PanelController {
         if behavior.mirrorOn { added.insert(.mirror) }
         if behavior.calendarOn { added.insert(.calendar) }
         if behavior.pomodoroOn { added.insert(.pomodoro) }
+        if behavior.clipboardNotesOn { added.insert(.clipboardNotes) }
         return added
     }
 

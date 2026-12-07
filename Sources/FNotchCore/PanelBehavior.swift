@@ -73,6 +73,10 @@ public struct PanelBehavior: Sendable {
     /// depend on the Panel being open: the timer keeps running while the Panel is closed.
     public var pomodoroOn = false
 
+    /// Whether the Clipboard notes widget is added (the setting). Its notes stay saved when it is
+    /// removed. Nothing runs while it is shown: the clipboard is read only when the user presses Paste.
+    public var clipboardNotesOn = false
+
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? {
