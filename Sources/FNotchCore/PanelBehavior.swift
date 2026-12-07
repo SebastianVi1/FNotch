@@ -77,6 +77,9 @@ public struct PanelBehavior: Sendable {
     /// removed. Nothing runs while it is shown: the clipboard is read only when the user presses Paste.
     public var clipboardNotesOn = false
 
+    /// The order of the Widget columns, left to right (the setting).
+    public var widgetOrder = Widget.allCases
+
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? {

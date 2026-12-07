@@ -55,8 +55,20 @@ final class PanelModel {
     var togglePomodoro: () -> Void = {}
     /// Whether the Clipboard notes widget is added, making the Panel wider.
     var clipboardNotesOn = false
+    /// The order of the Widget columns, left to right, set in Settings.
+    var widgetOrder = Widget.allCases
     /// Saved clipboard text. Does nothing until asked; views read `clipboardNotes.notes`.
     let clipboardNotes = ClipboardNotesService()
+    /// Whether a Widget is added (its setting is on).
+    func isAdded(_ widget: Widget) -> Bool {
+        switch widget {
+        case .mirror: mirrorOn
+        case .calendar: calendarOn
+        case .pomodoro: pomodoroOn
+        case .clipboardNotes: clipboardNotesOn
+        }
+    }
+
     /// Presses Paste: saves the clipboard's text, false when there was none. Ignored unless added.
     var saveClipboardNote: () -> Bool = { false }
     /// A click on a note: puts it on the clipboard. Ignored unless the widget is added.
@@ -153,6 +165,7 @@ final class PanelController {
         behavior.calendarOn = AppSettings.shared.calendar
         behavior.pomodoroOn = AppSettings.shared.pomodoro
         behavior.clipboardNotesOn = AppSettings.shared.clipboardNotes
+        behavior.widgetOrder = AppSettings.shared.widgetOrder
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
@@ -163,6 +176,7 @@ final class PanelController {
         observeCalendar()
         observePomodoro()
         observeClipboardNotes()
+        observeWidgetOrder()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -298,6 +312,18 @@ final class PanelController {
         apply()
     }
 
+    /// Follows the Widget order in Settings. Only the columns move; the Panel's size does not change.
+    private func observeWidgetOrder() {
+        let order = withObservationTracking {
+            AppSettings.shared.widgetOrder
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeWidgetOrder() }
+        }
+        guard order != behavior.widgetOrder else { return }
+        behavior.widgetOrder = order
+        syncModel()
+    }
+
     private func tapCalendar() {
         guard geometry != nil, behavior.runsCalendar else { return }
         model.calendar.tap()
@@ -349,6 +375,7 @@ final class PanelController {
         assign(\.calendarOn, behavior.calendarOn)
         assign(\.pomodoroOn, behavior.pomodoroOn)
         assign(\.clipboardNotesOn, behavior.clipboardNotesOn)
+        assign(\.widgetOrder, behavior.widgetOrder)
         // The one place the calendar loads and drops, so closing the Panel and removing the
         // widget both end here. Opening with access already given reads today's events.
         if calendarRuns != behavior.runsCalendar {
