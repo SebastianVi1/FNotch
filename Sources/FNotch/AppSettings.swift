@@ -89,6 +89,11 @@ final class AppSettings {
         }
     }
 
+    var subtitle: SubtitlePlacement {
+        get { values.subtitle }
+        set { values.subtitle = newValue }
+    }
+
     var clipboardNotes: Bool {
         get { values.clipboardNotes }
         set {

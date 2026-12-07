@@ -44,7 +44,23 @@ struct PanelView: View {
     /// The player or Idle view at the Panel size, then a divider and a column for each added
     /// Widget, in the order set in Settings, each taking exactly its width. With any Widget, the
     /// Idle view's glow is drawn once across the whole Panel, so it does not end at a divider.
+    /// The page of the open Panel the navbar chose. Home has the Widgets; AirDrop takes the
+    /// whole Panel below the navbar.
     private var content: some View {
+        ZStack {
+            switch model.section {
+            case .home:
+                homeContent
+            case .airDrop:
+                AirDropView(send: model.sendAirDrop)
+                    .frame(width: model.openSize.width, height: model.openSize.height - model.notchSize.height)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.section)
+    }
+
+    /// The player or Idle view with the added Widgets.
+    private var homeContent: some View {
         let width = model.panelSize.size.width
         let added = model.widgetOrder.filter { model.isAdded($0) }
         return ZStack {
@@ -95,21 +111,12 @@ struct PanelView: View {
     /// Width free on each side of the physical Notch in the top strip.
     private var sideRoom: CGFloat { max(0, (model.openSize.width - model.notchSize.width) / 2) }
 
-    /// The gear left of the physical Notch and, while a track is shown, the time right of it.
+    /// The navbar left of the physical Notch, and, while a track is shown, the time right of it.
     private var topStrip: some View {
-        let hit = 30 * model.scale
-        return HStack(spacing: 0) {
-            Button { SettingsWindow.shared.show() } label: {
-                Image(systemName: "gearshape.fill").font(.system(size: 14 * model.scale))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .frame(width: hit, height: model.notchSize.height)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
-            // The icon, not its click area, lines up with the content's inset.
-            .padding(.leading, max(0, inset - (hit - 14 * model.scale) / 2))
-            .frame(width: sideRoom, alignment: .leading)
+        HStack(spacing: 0) {
+            navBar
+                .padding(.leading, max(0, inset - 4 * model.scale))
+                .frame(width: sideRoom, alignment: .leading)
             Spacer(minLength: 0).frame(width: model.notchSize.width)
             ZStack(alignment: .trailing) {
                 if case .nowPlaying = model.content { clock }
@@ -118,6 +125,44 @@ struct PanelView: View {
         }
         .frame(width: model.openSize.width, height: model.notchSize.height, alignment: .leading)
         .transition(.opacity)
+    }
+
+    /// One button per section, then the gear, which opens Settings (it is an action, not a section).
+    private var navBar: some View {
+        HStack(spacing: 2 * model.scale) {
+            ForEach(PanelSection.allCases, id: \.self) { section in
+                navButton(section.title, icon: icon(for: section), selected: model.section == section) {
+                    model.showSection(section)
+                }
+            }
+            Rectangle().fill(.white.opacity(0.15))
+                .frame(width: 1, height: 12 * model.scale)
+                .padding(.horizontal, 2 * model.scale)
+                .accessibilityHidden(true)
+            navButton("Settings", icon: "gearshape.fill", selected: false) { SettingsWindow.shared.show() }
+        }
+    }
+
+    private func icon(for section: PanelSection) -> String {
+        switch section {
+        case .home: "house.fill"
+        case .airDrop: "dot.radiowaves.left.and.right"
+        }
+    }
+
+    private func navButton(_ title: String, icon: String, selected: Bool,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 12 * model.scale, weight: .semibold))
+                .foregroundStyle(.white.opacity(selected ? 1 : 0.55))
+                .frame(width: 24 * model.scale, height: 22 * model.scale)
+                .background(Capsule().fill(.white.opacity(selected ? 0.15 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// The time right of the physical Notch, kept clear of it.
@@ -135,10 +180,12 @@ struct PanelView: View {
         .allowsHitTesting(false)
     }
 
-    /// Art on the left and a decorative equalizer on the right of the closed Notch. Removed
-    /// from the view tree when not shown, so nothing animates while it is hidden. It fades in
-    /// only after the shape behind it has shrunk (it would show through the translucent
-    /// Style), and fades out at once when the Panel opens; Reduce Motion gets a plain fade.
+    /// Art on the left of the closed Notch, then on the right either a decorative equalizer or,
+    /// when the subtitle is set beside the Notch, the title and artist. A subtitle set below the
+    /// Notch gets its own line under it. Removed from the view tree when not shown, so nothing
+    /// animates while it is hidden. It fades in only after the shape behind it has shrunk (it
+    /// would show through the translucent Style), and fades out at once when the Panel opens;
+    /// Reduce Motion gets a plain fade.
     private var besideNotch: some View {
         let fadeIn: Animation = reduceMotion ? .easeInOut(duration: 0.2).delay(0.2)
                                              : .easeIn(duration: 0.15).delay(0.4)
@@ -146,17 +193,42 @@ struct PanelView: View {
         return Group {
             if model.showsBesideNotch {
                 let side = max(16, model.notchSize.height - 12)
-                HStack(spacing: 0) {
-                    BesideArt(image: model.artwork, side: side)
-                        .grayscale(model.style.showsColor ? 0 : 1)
-                    Spacer(minLength: model.notchSize.width)
-                    EqualizerView(animating: !reduceMotion && model.isPlaying)
-                        .frame(width: side, height: side)
+                let beside = model.subtitlePlacement == .beside ? model.subtitle : nil
+                let below = model.subtitlePlacement == .below ? model.subtitle : nil
+                let textWidth = 120 * model.scale
+                let rightWidth = beside == nil ? side : textWidth
+                ZStack(alignment: .top) {
+                    HStack(spacing: 0) {
+                        BesideArt(image: model.artwork, side: side)
+                            .grayscale(model.style.showsColor ? 0 : 1)
+                        Spacer(minLength: model.notchSize.width)
+                        if let beside {
+                            Text(beside)
+                                .font(.system(size: 10 * model.scale, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(1)
+                                .frame(width: textWidth, alignment: .trailing)
+                        } else {
+                            EqualizerView(animating: !reduceMotion && model.isPlaying)
+                                .frame(width: side, height: side)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(width: model.notchSize.width + side + rightWidth + 16, height: model.notchSize.height)
+                    .background(UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10,
+                                                       style: .continuous).fill(.black))
+                    if let below {
+                        Text(below)
+                            .font(.system(size: 10 * model.scale, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10 * model.scale)
+                            .padding(.vertical, 4 * model.scale)
+                            .frame(maxWidth: 240 * model.scale)
+                            .background(Capsule().fill(.black))
+                            .padding(.top, model.notchSize.height + 4 * model.scale)
+                    }
                 }
-                .padding(.horizontal, 8)
-                .frame(width: model.notchSize.width + 2 * (side + 8), height: model.notchSize.height)
-                .background(UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10,
-                                                   style: .continuous).fill(.black))
                 .transition(.opacity)
                 .accessibilityHidden(true)
             }

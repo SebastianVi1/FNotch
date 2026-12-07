@@ -58,6 +58,11 @@ struct SettingsView: View {
 
             Section("Music") {
                 Toggle("Music player", isOn: $settings.musicPlayer)
+                Picker("Song subtitle", selection: $settings.subtitle) {
+                    ForEach(SubtitlePlacement.allCases, id: \.self) { placement in
+                        Text(placement.title).tag(placement)
+                    }
+                }
             }
 
             Section {
