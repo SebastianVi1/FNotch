@@ -42,32 +42,37 @@ struct PanelView: View {
     }
 
     /// The player or Idle view at the Panel size, then a divider and a column for each added
-    /// Widget (Mirror, Calendar, Pomodoro, then Clipboard notes), each taking exactly its width.
-    /// With any Widget, the Idle view's glow is drawn once across the whole Panel, so it does not
-    /// end at a divider.
+    /// Widget, in the order set in Settings, each taking exactly its width. With any Widget, the
+    /// Idle view's glow is drawn once across the whole Panel, so it does not end at a divider.
     private var content: some View {
         let width = model.panelSize.size.width
-        let hasWidgets = model.mirrorOn || model.calendarOn || model.pomodoroOn || model.clipboardNotesOn
+        let added = model.widgetOrder.filter { model.isAdded($0) }
         return ZStack {
-            if hasWidgets, case .idle = model.content, model.style.showsGlow {
+            if !added.isEmpty, case .idle = model.content, model.style.showsGlow {
                 Glow()
             }
             HStack(spacing: 0) {
-                PanelContentView(model: model, drawsGlow: !hasWidgets)
+                PanelContentView(model: model, drawsGlow: added.isEmpty)
                     .frame(width: width)
-                if model.mirrorOn {
-                    column(width: model.panelSize.mirrorWidth) { MirrorView(model: model) }
-                }
-                if model.calendarOn {
-                    column(width: model.panelSize.calendarWidth) { CalendarView(model: model) }
-                }
-                if model.pomodoroOn {
-                    column(width: model.panelSize.pomodoroWidth) { PomodoroView(model: model) }
-                }
-                if model.clipboardNotesOn {
-                    column(width: model.panelSize.clipboardWidth) { ClipboardNotesView(model: model) }
+                ForEach(added, id: \.self) { widget in
+                    widgetColumn(widget)
                 }
             }
+        }
+    }
+
+    /// The column of one added Widget, with its divider.
+    @ViewBuilder
+    private func widgetColumn(_ widget: Widget) -> some View {
+        switch widget {
+        case .mirror:
+            column(width: model.panelSize.mirrorWidth) { MirrorView(model: model) }
+        case .calendar:
+            column(width: model.panelSize.calendarWidth) { CalendarView(model: model) }
+        case .pomodoro:
+            column(width: model.panelSize.pomodoroWidth) { PomodoroView(model: model) }
+        case .clipboardNotes:
+            column(width: model.panelSize.clipboardWidth) { ClipboardNotesView(model: model) }
         }
     }
 

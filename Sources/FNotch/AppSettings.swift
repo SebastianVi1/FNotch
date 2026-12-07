@@ -79,6 +79,16 @@ final class AppSettings {
         }
     }
 
+    /// The order of the Widget columns. Reordering holds the Panel open briefly so the user sees it.
+    var widgetOrder: [Widget] {
+        get { values.widgetOrder }
+        set {
+            guard newValue != values.widgetOrder else { return }
+            values.widgetOrder = newValue
+            holdPanelOpen()
+        }
+    }
+
     var clipboardNotes: Bool {
         get { values.clipboardNotes }
         set {

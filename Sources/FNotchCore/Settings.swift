@@ -34,6 +34,8 @@ public struct Settings: Equatable, Sendable {
     public var calendar = false
     public var pomodoro = false
     public var clipboardNotes = false
+    /// The order of the Widget columns, left to right; always names every Widget once.
+    public var widgetOrder = Widget.allCases
 
     private enum Key {
         static let style = "style"
@@ -44,6 +46,7 @@ public struct Settings: Equatable, Sendable {
         static let calendar = "calendar"
         static let pomodoro = "pomodoro"
         static let clipboardNotes = "clipboardNotes"
+        static let widgetOrder = "widgetOrder"
     }
 
     public init() {}
@@ -74,6 +77,9 @@ public struct Settings: Equatable, Sendable {
         if defaults.object(forKey: Key.clipboardNotes) is Bool {
             clipboardNotes = defaults.bool(forKey: Key.clipboardNotes)
         }
+        if let saved = defaults.stringArray(forKey: Key.widgetOrder) {
+            widgetOrder = Widget.complete(saved.compactMap(Widget.init(rawValue:)))
+        }
     }
 
     public func save(to defaults: UserDefaults) {
@@ -85,5 +91,6 @@ public struct Settings: Equatable, Sendable {
         defaults.set(calendar, forKey: Key.calendar)
         defaults.set(pomodoro, forKey: Key.pomodoro)
         defaults.set(clipboardNotes, forKey: Key.clipboardNotes)
+        defaults.set(widgetOrder.map(\.rawValue), forKey: Key.widgetOrder)
     }
 }
