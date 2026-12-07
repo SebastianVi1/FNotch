@@ -319,3 +319,57 @@ private func item(_ title: String, from start: Date, to end: Date, allDay: Bool 
     #expect(hex.hasPrefix("#"))
     #expect(hex.hasSuffix("80FF"))
 }
+
+// MARK: Month grid
+
+/// December 2026 starts on a Tuesday and ends on a Thursday.
+private func december(_ day: Int, calendar: Calendar) -> Date {
+    var components = DateComponents(year: 2026, month: 12, day: day, hour: 12)
+    components.calendar = calendar
+    return calendar.date(from: components)!
+}
+
+private func withFirstWeekday(_ weekday: Int) -> Calendar {
+    var calendar = utc
+    calendar.firstWeekday = weekday
+    return calendar
+}
+
+@Test func monthGridStartsOnTheFirstWeekdayOfTheMonth() {
+    let sunday = withFirstWeekday(1)
+    let month = CalendarMonth(containing: december(7, calendar: sunday), calendar: sunday)
+    #expect(month.weeks.count == 5)
+    #expect(month.weeks.allSatisfy { $0.count == 7 })
+    // Sunday first: two blank cells before the 1st (a Tuesday).
+    #expect(month.weeks[0][0] == nil)
+    #expect(month.weeks[0][1] == nil)
+    #expect(month.weeks[0][2] == CalendarMonth.Day(number: 1, isToday: false))
+    // The 31st is a Thursday: the last row holds 27 to 31, then two blanks.
+    #expect(month.weeks[4] == [27, 28, 29, 30, 31, nil, nil].map { $0.map { CalendarMonth.Day(number: $0, isToday: false) } })
+}
+
+@Test func monthGridHonoursMondayFirst() {
+    let monday = withFirstWeekday(2)
+    let month = CalendarMonth(containing: december(7, calendar: monday), calendar: monday)
+    // Monday first: the 1st (a Tuesday) sits in the second cell.
+    #expect(month.weeks[0][0] == nil)
+    #expect(month.weeks[0][1] == CalendarMonth.Day(number: 1, isToday: false))
+    let symbols = Array(utc.veryShortStandaloneWeekdaySymbols)
+    #expect(month.weekdaySymbols == Array(symbols[1...]) + [symbols[0]])
+}
+
+@Test func monthGridMarksOnlyToday() {
+    let sunday = withFirstWeekday(1)
+    let month = CalendarMonth(containing: december(7, calendar: sunday), calendar: sunday)
+    let marked = month.weeks.flatMap { $0 }.compactMap { $0 }.filter(\.isToday)
+    #expect(marked == [CalendarMonth.Day(number: 7, isToday: true)])
+}
+
+@Test func monthGridHasEveryDayOfAFebruaryWithItsLeapDay() {
+    let sunday = withFirstWeekday(1)
+    var components = DateComponents(year: 2028, month: 2, day: 15, hour: 12)
+    components.calendar = sunday
+    let february = sunday.date(from: components)!
+    let days = CalendarMonth(containing: february, calendar: sunday).weeks.flatMap { $0 }.compactMap { $0?.number }
+    #expect(days == Array(1...29))
+}
