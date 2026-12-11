@@ -94,6 +94,11 @@ final class AppSettings {
         set { values.subtitle = newValue }
     }
 
+    var hidesInFullScreen: Bool {
+        get { values.hidesInFullScreen }
+        set { values.hidesInFullScreen = newValue }
+    }
+
     var clipboardNotes: Bool {
         get { values.clipboardNotes }
         set {
