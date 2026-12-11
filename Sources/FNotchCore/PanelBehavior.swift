@@ -154,9 +154,11 @@ public struct PanelBehavior: Sendable {
 
     /// What the player reports now; nil when nothing is playing or it could not be read.
     /// `now` defaults to the latest time the behavior knows.
-    public mutating func playback(_ nowPlaying: NowPlaying?, at now: Double? = nil) {
+    public mutating func playback(_ report: NowPlaying?, at now: Double? = nil) {
         if let now { clock = max(clock, now) }
         guard musicPlayerOn else { return }
+        // Messaging and call apps are not media: their reports count as nothing playing.
+        let nowPlaying = MediaSources.shown(report)
         let wasPlaying = self.nowPlaying?.isPlaying == true
         switch nowPlaying?.isPlaying {
         case true?: hideAt = nil
