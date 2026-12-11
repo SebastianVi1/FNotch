@@ -58,6 +58,7 @@ struct SettingsView: View {
 
             Section("Music") {
                 Toggle("Music player", isOn: $settings.musicPlayer)
+                Toggle("Hide the notch while a video is full screen", isOn: $settings.hidesInFullScreen)
                 Picker("Song subtitle", selection: $settings.subtitle) {
                     ForEach(SubtitlePlacement.allCases, id: \.self) { placement in
                         Text(placement.title).tag(placement)

@@ -96,6 +96,16 @@ public struct PanelBehavior: Sendable {
     /// Where the title and artist show beside or below the closed Notch (the setting).
     public var subtitlePlacement = SubtitlePlacement.off
 
+    /// True while the notch is hidden for a full-screen video: the Panel is closed and nothing
+    /// shows beside the Notch. Set by the controller; see `FullScreenRule`.
+    public var isSuppressed = false {
+        didSet {
+            guard isSuppressed else { return }
+            pending = nil
+            isOpen = false
+        }
+    }
+
     /// The subtitle while the closed Panel shows the art and equalizer; nil otherwise.
     public var subtitle: String? {
         guard subtitlePlacement != .off, showsBesideNotch else { return nil }
@@ -112,7 +122,7 @@ public struct PanelBehavior: Sendable {
     /// `lingerAfterPausing` seconds after it pauses. The Panel shows the track itself when open.
     public static let lingerAfterPausing = 3.0
     public var showsBesideNotch: Bool {
-        guard !isOpen, let nowPlaying else { return false }
+        guard !isOpen, !isSuppressed, let nowPlaying else { return false }
         return nowPlaying.isPlaying || (hideAt.map { clock < $0 } ?? false)
     }
 
@@ -189,7 +199,7 @@ public struct PanelBehavior: Sendable {
 
     public mutating func pointer(overPanel: Bool, at now: Double) {
         time(passesTo: now)
-        if heldOpen { return }
+        if heldOpen || isSuppressed { return }
         if overPanel == isOpen {
             pending = nil
         } else if pending == nil {

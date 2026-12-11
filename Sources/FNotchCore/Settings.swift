@@ -38,6 +38,8 @@ public struct Settings: Equatable, Sendable {
     public var widgetOrder = Widget.allCases
     /// Where the song's title and artist show while the Panel is closed.
     public var subtitle = SubtitlePlacement.off
+    /// Hide the notch while something plays and another app's window covers the screen.
+    public var hidesInFullScreen = true
 
     private enum Key {
         static let style = "style"
@@ -50,6 +52,7 @@ public struct Settings: Equatable, Sendable {
         static let clipboardNotes = "clipboardNotes"
         static let widgetOrder = "widgetOrder"
         static let subtitle = "subtitle"
+        static let hidesInFullScreen = "hidesInFullScreen"
     }
 
     public init() {}
@@ -83,6 +86,9 @@ public struct Settings: Equatable, Sendable {
         if let raw = defaults.string(forKey: Key.subtitle), let saved = SubtitlePlacement(rawValue: raw) {
             subtitle = saved
         }
+        if defaults.object(forKey: Key.hidesInFullScreen) is Bool {
+            hidesInFullScreen = defaults.bool(forKey: Key.hidesInFullScreen)
+        }
         if let saved = defaults.stringArray(forKey: Key.widgetOrder) {
             widgetOrder = Widget.complete(saved.compactMap(Widget.init(rawValue:)))
         }
@@ -99,5 +105,6 @@ public struct Settings: Equatable, Sendable {
         defaults.set(clipboardNotes, forKey: Key.clipboardNotes)
         defaults.set(widgetOrder.map(\.rawValue), forKey: Key.widgetOrder)
         defaults.set(subtitle.rawValue, forKey: Key.subtitle)
+        defaults.set(hidesInFullScreen, forKey: Key.hidesInFullScreen)
     }
 }

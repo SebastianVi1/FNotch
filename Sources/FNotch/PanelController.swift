@@ -193,6 +193,13 @@ final class PanelController {
         observePomodoro()
         observeClipboardNotes()
         observeWidgetOrder()
+        observeHidesInFullScreen()
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshFullScreen() }
+            }
+        }
+        refreshFullScreen()
         observeSubtitle()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
@@ -341,6 +348,30 @@ final class PanelController {
         syncModel()
     }
 
+    /// Hides the notch while the setting is on, something plays, and another app's window covers
+    /// the built-in screen. Checked when playing starts or stops, when the frontmost app or the
+    /// Space changes, and when the setting changes; never while nothing changes.
+    private func refreshFullScreen() {
+        let hide = AppSettings.shared.hidesInFullScreen && behavior.nowPlaying?.isPlaying == true
+            && FullScreenWatch.isCovered()
+        guard hide != behavior.isSuppressed else { return }
+        behavior.isSuppressed = hide
+        syncModel()
+        apply()
+    }
+
+    /// Re-checks when the setting changes, so turning the rule off shows the notch again.
+    private func observeHidesInFullScreen() {
+        withObservationTracking {
+            _ = AppSettings.shared.hidesInFullScreen
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.refreshFullScreen()
+                self?.observeHidesInFullScreen()
+            }
+        }
+    }
+
     /// Follows the subtitle setting. Only what the closed Panel draws changes, so the size stays.
     private func observeSubtitle() {
         let placement = withObservationTracking {
@@ -379,6 +410,7 @@ final class PanelController {
         let previous = behavior.nowPlaying
         let previousSong = behavior.lastSong
         behavior.playback(nowPlaying, at: now)
+        if previous?.isPlaying != nowPlaying?.isPlaying { refreshFullScreen() }
         if let song = behavior.lastSong, song != previousSong { save(song) }
         if resumeFlow.isResuming {
             if resumeFlow.report(nowPlaying) { PlaybackCommander.send(.play) }
