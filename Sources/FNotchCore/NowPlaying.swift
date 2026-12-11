@@ -72,13 +72,15 @@ public struct Playhead: Equatable, Sendable {
 
     public var durationSeconds: Double? { durationMicros > 0 ? durationMicros / 1e6 : nil }
 
+    /// Seconds played at `now`. The position is known even when the player gave no duration
+    /// (then 0); it is capped at the duration only when there is one.
     func elapsedSeconds(at now: Date, isPlaying: Bool) -> Double? {
-        guard durationMicros > 0 else { return nil }
         var elapsed = elapsedMicros
         if isPlaying, let stampMicros {
             elapsed += (now.timeIntervalSince1970 * 1e6 - stampMicros) * (rate > 0 ? rate : 1)
         }
-        return min(max(elapsed, 0), durationMicros) / 1e6
+        let capped = durationMicros > 0 ? min(elapsed, durationMicros) : elapsed
+        return max(capped, 0) / 1e6
     }
 }
 
@@ -200,8 +202,9 @@ public struct NowPlayingStream {
         }
 
         private var playhead: Playhead? {
-            guard let durationMicros, let elapsedMicros else { return nil }
-            return Playhead(durationMicros: durationMicros, elapsedMicros: elapsedMicros,
+            // A position is useful on its own (lyrics need it); the duration is optional.
+            guard let elapsedMicros else { return nil }
+            return Playhead(durationMicros: durationMicros ?? 0, elapsedMicros: elapsedMicros,
                             stampMicros: stampMicros, rate: rate ?? 1)
         }
 

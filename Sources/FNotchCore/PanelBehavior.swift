@@ -106,10 +106,14 @@ public struct PanelBehavior: Sendable {
         }
     }
 
-    /// The subtitle while the closed Panel shows the art and equalizer; nil otherwise.
+    /// The subtitle for the current state: inside the open Panel (`.beside`), or below the
+    /// closed Notch while the art shows (`.below`). Nil when it is off or nothing plays.
     public var subtitle: String? {
-        guard subtitlePlacement != .off, showsBesideNotch else { return nil }
-        return nowPlaying?.subtitleLine
+        switch subtitlePlacement {
+        case .off: nil
+        case .beside: isOpen ? nowPlaying?.subtitleLine : nil
+        case .below: showsBesideNotch ? nowPlaying?.subtitleLine : nil
+        }
     }
 
     /// When the state next changes if nothing else happens; nil when nothing is pending.
