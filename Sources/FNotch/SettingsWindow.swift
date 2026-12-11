@@ -34,6 +34,19 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 8) {
+                    ForEach(SettingsPreset.allCases, id: \.self) { preset in
+                        Button(preset.title) { settings.apply(preset) }
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            } header: {
+                Text("Presets")
+            } footer: {
+                Text("A preset sets the look, the Widgets and the subtitle. It keeps the music player and the full-screen choice.")
+            }
+
             Section("Appearance") {
                 Picker("Style", selection: $settings.style) {
                     Text("Solid").tag(Style.solid)

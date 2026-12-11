@@ -99,6 +99,12 @@ final class AppSettings {
         set { values.hidesInFullScreen = newValue }
     }
 
+    /// Applies a preset to everything it sets, and holds the Panel open so the change shows.
+    func apply(_ preset: SettingsPreset) {
+        values = preset.applied(to: values)
+        holdPanelOpen()
+    }
+
     var clipboardNotes: Bool {
         get { values.clipboardNotes }
         set {
