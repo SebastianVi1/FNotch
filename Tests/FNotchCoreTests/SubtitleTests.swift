@@ -62,12 +62,22 @@ private func scratchDefaults() -> UserDefaults {
     #expect(behavior.subtitle == nil)
 }
 
-@Test func noSubtitleWhileThePanelIsOpen() {
+@Test func insideSubtitleShowsOnlyWhileThePanelIsOpen() {
     var behavior = PanelBehavior()
     behavior.subtitlePlacement = .beside
     behavior.playback(NowPlaying(title: "Song", artist: "Band"), at: 0)
+    #expect(behavior.subtitle == nil)
     behavior.pointer(overPanel: true, at: 0)
     behavior.time(passesTo: 1)
     #expect(behavior.isOpen)
+    #expect(behavior.subtitle == "Song — Band")
+}
+
+@Test func belowSubtitleNeverShowsWhileThePanelIsOpen() {
+    var behavior = PanelBehavior()
+    behavior.subtitlePlacement = .below
+    behavior.playback(NowPlaying(title: "Song", artist: "Band"), at: 0)
+    behavior.pointer(overPanel: true, at: 0)
+    behavior.time(passesTo: 1)
     #expect(behavior.subtitle == nil)
 }

@@ -119,7 +119,11 @@ struct PanelView: View {
                 .frame(width: sideRoom, alignment: .leading)
             Spacer(minLength: 0).frame(width: model.notchSize.width)
             ZStack(alignment: .trailing) {
-                if case .nowPlaying = model.content { clock }
+                if model.subtitlePlacement == .beside, let line = model.subtitle {
+                    insideText(line)
+                } else if case .nowPlaying = model.content {
+                    clock
+                }
             }
             .frame(width: sideRoom, alignment: .trailing)
         }
@@ -165,6 +169,19 @@ struct PanelView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// The track's title and artist inside the open Panel, right of the physical Notch where the
+    /// clock sits. Same placement as the clock.
+    private func insideText(_ line: String) -> some View {
+        Text(line)
+            .font(.system(size: 11 * model.scale, weight: .medium))
+            .foregroundStyle(.white.opacity(0.8))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: max(0, sideRoom - inset - 8), alignment: .trailing)
+            .padding(.trailing, inset)
+            .allowsHitTesting(false)
+    }
+
     /// The time right of the physical Notch, kept clear of it.
     private var clock: some View {
         TimelineView(.everyMinute) { context in
@@ -180,9 +197,8 @@ struct PanelView: View {
         .allowsHitTesting(false)
     }
 
-    /// Art on the left of the closed Notch, then on the right either a decorative equalizer or,
-    /// when the subtitle is set beside the Notch, the title and artist. A subtitle set below the
-    /// Notch gets its own line under it. Removed from the view tree when not shown, so nothing
+    /// Art on the left and a decorative equalizer on the right of the closed Notch. A subtitle
+    /// set to show below the Notch gets its own line under it. Removed from the view tree when not shown, so nothing
     /// animates while it is hidden. It fades in only after the shape behind it has shrunk (it
     /// would show through the translucent Style), and fades out at once when the Panel opens;
     /// Reduce Motion gets a plain fade.
@@ -193,35 +209,21 @@ struct PanelView: View {
         return Group {
             if model.showsBesideNotch {
                 let side = max(16, model.notchSize.height - 12)
-                let beside = model.subtitlePlacement == .beside ? model.subtitle : nil
                 let below = model.subtitlePlacement == .below ? model.subtitle : nil
-                let textWidth = 120 * model.scale
-                let rightWidth = beside == nil ? side : textWidth
                 ZStack(alignment: .top) {
                     HStack(spacing: 0) {
                         BesideArt(image: model.artwork, side: side)
                             .grayscale(model.style.showsColor ? 0 : 1)
                         Spacer(minLength: model.notchSize.width)
-                        if let beside {
-                            Text(beside)
-                                .font(.system(size: 10 * model.scale, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .lineLimit(1)
-                                .frame(width: textWidth, alignment: .trailing)
-                        } else {
-                            EqualizerView(animating: !reduceMotion && model.isPlaying)
-                                .frame(width: side, height: side)
-                        }
+                        EqualizerView(animating: !reduceMotion && model.isPlaying)
+                            .frame(width: side, height: side)
                     }
                     .padding(.horizontal, 8)
-                    .frame(width: model.notchSize.width + side + rightWidth + 16, height: model.notchSize.height)
+                    .frame(width: model.notchSize.width + 2 * side + 16, height: model.notchSize.height)
                     .background(UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10,
                                                        style: .continuous).fill(.black))
                     if let below {
-                        Text(below)
-                            .font(.system(size: 10 * model.scale, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(1)
+                        belowLine(fallback: below)
                             .padding(.horizontal, 10 * model.scale)
                             .padding(.vertical, 4 * model.scale)
                             .frame(maxWidth: 240 * model.scale)
@@ -234,6 +236,32 @@ struct PanelView: View {
             }
         }
         .animation(model.showsBesideNotch ? fadeIn : fadeOut, value: model.showsBesideNotch)
+    }
+
+    /// The line under the closed Notch: the lyric for this moment of the song, or the title and
+    /// artist when no lyrics are known. While the song plays it is redrawn a few times a second,
+    /// so the lyric follows the song.
+    @ViewBuilder
+    private func belowLine(fallback: String) -> some View {
+        if model.isPlaying {
+            TimelineView(.periodic(from: .now, by: 0.2)) { context in
+                belowText(at: context.date, fallback: fallback)
+            }
+        } else {
+            belowText(at: .now, fallback: fallback)
+        }
+    }
+
+    private func belowText(at date: Date, fallback: String) -> some View {
+        var line = fallback
+        if let lyrics = model.lyrics, case .nowPlaying(let track) = model.content,
+           let elapsed = track.elapsedSeconds(at: date), let words = lyrics.line(at: elapsed) {
+            line = words
+        }
+        return Text(line)
+            .font(.system(size: 10 * model.scale, weight: .medium))
+            .foregroundStyle(.white.opacity(0.85))
+            .lineLimit(1)
     }
 
     /// Solid black beside the Notch, so the two read as one shape, then fading to see-through.

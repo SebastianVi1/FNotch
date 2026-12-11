@@ -61,6 +61,8 @@ final class PanelModel {
     var subtitlePlacement = SubtitlePlacement.off
     /// The subtitle text, nil when none is shown; decided by PanelBehavior.
     var subtitle: String?
+    /// Synced lyrics for the song playing; set only while the subtitle is below the Notch.
+    var lyrics: SyncedLyrics?
     /// The section the open Panel shows; set by the navbar through `showSection`.
     var section = PanelSection.home
     var showSection: (PanelSection) -> Void = { _ in }
@@ -108,6 +110,9 @@ final class PanelController {
     private var behavior = PanelBehavior()
     /// Whether the Calendar was last told the Panel is open with the widget added.
     private var calendarRuns = false
+    /// The song whose lyrics were last asked for, and the lookup in progress.
+    private var lyricsKey: String?
+    private var lyricsTask: Task<Void, Never>?
     private var wake: Task<Void, Never>?
     private var scheduledDue: Double?
     private var monitors: [Any] = []
@@ -348,6 +353,28 @@ final class PanelController {
         syncModel()
     }
 
+    /// Looks up the lyrics when the song changes, only while the subtitle is below the Notch. A
+    /// result for a song that has since changed is dropped.
+    private func updateLyrics() {
+        guard behavior.subtitlePlacement == .below, let track = behavior.nowPlaying, track.artist != nil else {
+            lyricsTask?.cancel()
+            lyricsTask = nil
+            lyricsKey = nil
+            assign(\.lyrics, nil)
+            return
+        }
+        let key = LyricsService.key(for: track)
+        guard key != lyricsKey else { return }
+        lyricsKey = key
+        lyricsTask?.cancel()
+        assign(\.lyrics, nil)
+        lyricsTask = Task { [weak self] in
+            let found = await LyricsService.shared.lyrics(for: track)
+            guard let self, !Task.isCancelled, self.lyricsKey == key else { return }
+            self.assign(\.lyrics, found)
+        }
+    }
+
     /// Hides the notch while the setting is on, something plays, and another app's window covers
     /// the built-in screen. Checked when playing starts or stops, when the frontmost app or the
     /// Space changes, and when the setting changes; never while nothing changes.
@@ -453,6 +480,7 @@ final class PanelController {
         assign(\.showsBesideNotch, behavior.showsBesideNotch)
         assign(\.subtitlePlacement, behavior.subtitlePlacement)
         assign(\.subtitle, behavior.subtitle)
+        updateLyrics()
         let artwork = behavior.nowPlaying?.artwork
         if artwork != shownArtwork {
             shownArtwork = artwork

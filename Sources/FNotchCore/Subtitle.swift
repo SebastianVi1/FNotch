@@ -1,5 +1,6 @@
-/// Where the song's title and artist show while the Panel is closed. Only the closed Panel
-/// shows it: beside the Notch (in place of the equalizer) or on a line below the Notch.
+/// Where the song's lyrics (or, without lyrics, its title and artist) show. Beside: the title and
+/// artist inside the open Panel's top strip, next to the Notch (in place of the clock). Below: a
+/// line under the closed Notch, following the lyrics as the song plays.
 public enum SubtitlePlacement: String, CaseIterable, Sendable {
     case off
     case beside
@@ -9,8 +10,8 @@ public enum SubtitlePlacement: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .off: "Off"
-        case .beside: "Beside the notch"
-        case .below: "Below the notch"
+        case .beside: "Inside the notch, when open"
+        case .below: "Lyrics below the notch, when closed"
         }
     }
 }
