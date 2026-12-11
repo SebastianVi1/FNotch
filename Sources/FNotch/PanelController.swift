@@ -53,6 +53,42 @@ final class PanelModel {
     let pomodoro = PomodoroService()
     /// A click on the Pomodoro column. Ignored unless the widget is added.
     var togglePomodoro: () -> Void = {}
+    /// Whether the Clipboard notes widget is added, making the Panel wider.
+    var clipboardNotesOn = false
+    /// The order of the Widget columns, left to right, set in Settings.
+    var widgetOrder = Widget.allCases
+    /// Where the song's title and artist show beside or below the closed Notch, set in Settings.
+    var subtitlePlacement = SubtitlePlacement.off
+    /// The subtitle text, nil when none is shown; decided by PanelBehavior.
+    var subtitle: String?
+    /// Synced lyrics for the song playing; set only while the subtitle is below the Notch.
+    var lyrics: SyncedLyrics?
+    /// True while the pointer is over the right side of the closed Notch: the wave gives way to
+    /// the playback buttons.
+    var sideHovered = false
+    /// The section the open Panel shows; set by the navbar through `showSection`.
+    var section = PanelSection.home
+    var showSection: (PanelSection) -> Void = { _ in }
+    /// Sends files with AirDrop; false when it could not start.
+    var sendAirDrop: ([URL]) -> Bool = { _ in false }
+    /// Saved clipboard text. Does nothing until asked; views read `clipboardNotes.notes`.
+    let clipboardNotes = ClipboardNotesService()
+    /// Whether a Widget is added (its setting is on).
+    func isAdded(_ widget: Widget) -> Bool {
+        switch widget {
+        case .mirror: mirrorOn
+        case .calendar: calendarOn
+        case .pomodoro: pomodoroOn
+        case .clipboardNotes: clipboardNotesOn
+        }
+    }
+
+    /// Presses Paste: saves the clipboard's text, false when there was none. Ignored unless added.
+    var saveClipboardNote: () -> Bool = { false }
+    /// A click on a note: puts it on the clipboard. Ignored unless the widget is added.
+    var copyClipboardNote: (String) -> Void = { _ in }
+    /// The cross on a note. Ignored unless the widget is added.
+    var removeClipboardNote: (String) -> Void = { _ in }
     /// Back to focus, ready. Ignored unless the widget is added.
     var resetPomodoro: () -> Void = {}
     /// Touches nothing until `start()`; the controller starts and stops it with `showsMirror`.
@@ -77,6 +113,11 @@ final class PanelController {
     private var behavior = PanelBehavior()
     /// Whether the Calendar was last told the Panel is open with the widget added.
     private var calendarRuns = false
+    /// Whether the pointer is over the side controls of the closed Notch (set by evaluatePointer).
+    private var pointerOnSideControls = false
+    /// The song whose lyrics were last asked for, and the lookup in progress.
+    private var lyricsKey: String?
+    private var lyricsTask: Task<Void, Never>?
     private var wake: Task<Void, Never>?
     private var scheduledDue: Double?
     private var monitors: [Any] = []
@@ -112,6 +153,12 @@ final class PanelController {
         model.resume = { [weak self] in self?.resume() }
         model.openSource = { [weak self] in self?.openSource() }
         model.toggleMirror = { [weak self] in self?.toggleMirror() }
+        model.showSection = { [weak self] section in
+            guard let self else { return }
+            self.behavior.show(section)
+            self.syncModel()
+        }
+        model.sendAirDrop = { AirDropService.send($0) }
         model.tapCalendar = { [weak self] in self?.tapCalendar() }
         model.togglePomodoro = { [weak self] in
             guard let self, self.behavior.pomodoroOn else { return }
@@ -120,6 +167,18 @@ final class PanelController {
         model.resetPomodoro = { [weak self] in
             guard let self, self.behavior.pomodoroOn else { return }
             self.model.pomodoro.reset()
+        }
+        model.saveClipboardNote = { [weak self] in
+            guard let self, self.behavior.clipboardNotesOn else { return false }
+            return self.model.clipboardNotes.saveFromClipboard()
+        }
+        model.copyClipboardNote = { [weak self] note in
+            guard let self, self.behavior.clipboardNotesOn else { return }
+            self.model.clipboardNotes.copy(note)
+        }
+        model.removeClipboardNote = { [weak self] note in
+            guard let self, self.behavior.clipboardNotesOn else { return }
+            self.model.clipboardNotes.remove(note)
         }
         // Opens the Panel for the usual 2 s so the user sees the phase change. Only while added.
         model.pomodoro.onPhaseEnded = { [weak self] in
@@ -130,6 +189,9 @@ final class PanelController {
         behavior.mirrorOn = AppSettings.shared.mirror
         behavior.calendarOn = AppSettings.shared.calendar
         behavior.pomodoroOn = AppSettings.shared.pomodoro
+        behavior.clipboardNotesOn = AppSettings.shared.clipboardNotes
+        behavior.widgetOrder = AppSettings.shared.widgetOrder
+        behavior.subtitlePlacement = AppSettings.shared.subtitle
         behavior.lastSong = LastSong.load(from: Self.lastSongFile)
         youTubeMusicURL = Self.installedYouTubeMusic()
         placeOnBuiltInScreen()
@@ -139,6 +201,16 @@ final class PanelController {
         observeMirror()
         observeCalendar()
         observePomodoro()
+        observeClipboardNotes()
+        observeWidgetOrder()
+        observeHidesInFullScreen()
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshFullScreen() }
+            }
+        }
+        refreshFullScreen()
+        observeSubtitle()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -259,6 +331,91 @@ final class PanelController {
         apply()
     }
 
+    /// Follows the Clipboard notes switch: resizes the Panel and holds it open briefly. Removing
+    /// the widget keeps the notes; adding it reads nothing, since only Paste reads the clipboard.
+    private func observeClipboardNotes() {
+        let on = withObservationTracking {
+            AppSettings.shared.clipboardNotes
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeClipboardNotes() }
+        }
+        guard on != behavior.clipboardNotesOn else { return }
+        behavior.clipboardNotesOn = on
+        placeOnBuiltInScreen()
+        syncModel()
+        apply()
+    }
+
+    /// Follows the Widget order in Settings. Only the columns move; the Panel's size does not change.
+    private func observeWidgetOrder() {
+        let order = withObservationTracking {
+            AppSettings.shared.widgetOrder
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeWidgetOrder() }
+        }
+        guard order != behavior.widgetOrder else { return }
+        behavior.widgetOrder = order
+        syncModel()
+    }
+
+    /// Looks up the lyrics when the song changes, only while the subtitle is below the Notch. A
+    /// result for a song that has since changed is dropped.
+    private func updateLyrics() {
+        guard behavior.subtitlePlacement == .below, let track = behavior.nowPlaying, track.artist != nil else {
+            lyricsTask?.cancel()
+            lyricsTask = nil
+            lyricsKey = nil
+            assign(\.lyrics, nil)
+            return
+        }
+        let key = LyricsService.key(for: track)
+        guard key != lyricsKey else { return }
+        lyricsKey = key
+        lyricsTask?.cancel()
+        assign(\.lyrics, nil)
+        lyricsTask = Task { [weak self] in
+            let found = await LyricsService.shared.lyrics(for: track)
+            guard let self, !Task.isCancelled, self.lyricsKey == key else { return }
+            self.assign(\.lyrics, found)
+        }
+    }
+
+    /// Hides the notch while the setting is on, something plays, and another app's window covers
+    /// the built-in screen. Checked when playing starts or stops, when the frontmost app or the
+    /// Space changes, and when the setting changes; never while nothing changes.
+    private func refreshFullScreen() {
+        let hide = AppSettings.shared.hidesInFullScreen && behavior.nowPlaying?.isPlaying == true
+            && FullScreenWatch.isCovered()
+        guard hide != behavior.isSuppressed else { return }
+        behavior.isSuppressed = hide
+        syncModel()
+        apply()
+    }
+
+    /// Re-checks when the setting changes, so turning the rule off shows the notch again.
+    private func observeHidesInFullScreen() {
+        withObservationTracking {
+            _ = AppSettings.shared.hidesInFullScreen
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.refreshFullScreen()
+                self?.observeHidesInFullScreen()
+            }
+        }
+    }
+
+    /// Follows the subtitle setting. Only what the closed Panel draws changes, so the size stays.
+    private func observeSubtitle() {
+        let placement = withObservationTracking {
+            AppSettings.shared.subtitle
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeSubtitle() }
+        }
+        guard placement != behavior.subtitlePlacement else { return }
+        behavior.subtitlePlacement = placement
+        syncModel()
+    }
+
     private func tapCalendar() {
         guard geometry != nil, behavior.runsCalendar else { return }
         model.calendar.tap()
@@ -285,6 +442,7 @@ final class PanelController {
         let previous = behavior.nowPlaying
         let previousSong = behavior.lastSong
         behavior.playback(nowPlaying, at: now)
+        if previous?.isPlaying != nowPlaying?.isPlaying { refreshFullScreen() }
         if let song = behavior.lastSong, song != previousSong { save(song) }
         if resumeFlow.isResuming {
             if resumeFlow.report(nowPlaying) { PlaybackCommander.send(.play) }
@@ -309,6 +467,9 @@ final class PanelController {
         assign(\.mirrorOn, behavior.mirrorOn)
         assign(\.calendarOn, behavior.calendarOn)
         assign(\.pomodoroOn, behavior.pomodoroOn)
+        assign(\.clipboardNotesOn, behavior.clipboardNotesOn)
+        assign(\.widgetOrder, behavior.widgetOrder)
+        assign(\.section, behavior.section)
         // The one place the calendar loads and drops, so closing the Panel and removing the
         // widget both end here. Opening with access already given reads today's events.
         if calendarRuns != behavior.runsCalendar {
@@ -322,6 +483,9 @@ final class PanelController {
             if behavior.showsMirror { model.camera.start() } else { model.camera.stop() }
         }
         assign(\.showsBesideNotch, behavior.showsBesideNotch)
+        assign(\.subtitlePlacement, behavior.subtitlePlacement)
+        assign(\.subtitle, behavior.subtitle)
+        updateLyrics()
         let artwork = behavior.nowPlaying?.artwork
         if artwork != shownArtwork {
             shownArtwork = artwork
@@ -463,6 +627,7 @@ final class PanelController {
         if behavior.mirrorOn { added.insert(.mirror) }
         if behavior.calendarOn { added.insert(.calendar) }
         if behavior.pomodoroOn { added.insert(.pomodoro) }
+        if behavior.clipboardNotesOn { added.insert(.clipboardNotes) }
         return added
     }
 
@@ -480,9 +645,16 @@ final class PanelController {
         if let geometry {
             let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
             behavior.pointer(overPanel: hovering, at: now)
+            // The area follows the pill's current width, so a pill that widens under the pointer
+            // stays under it.
+            pointerOnSideControls = !behavior.isOpen
+                && SideLayout.sideRect(notch: geometry.notch, scale: model.scale, expanded: model.sideHovered)
+                    .contains(NSEvent.mouseLocation)
         } else {
             behavior.time(passesTo: now)
+            pointerOnSideControls = false
         }
+        assign(\.sideHovered, pointerOnSideControls)
         apply()
     }
 
@@ -490,7 +662,10 @@ final class PanelController {
     /// Does nothing when neither the result nor the next change differs from last time,
     /// so a stream of mouse moves costs only a rectangle test.
     private func apply() {
-        if window.ignoresMouseEvents == behavior.isOpen { window.ignoresMouseEvents = !behavior.isOpen }
+        // Open, the window takes the mouse. Closed, it takes it only over the side controls, so
+        // the rest of the top of the screen still gets its clicks.
+        let ignores = !(behavior.isOpen || (pointerOnSideControls && behavior.showsBesideNotch))
+        if window.ignoresMouseEvents != ignores { window.ignoresMouseEvents = ignores }
         // Opening or closing is the moment the model catches up with what was skipped.
         if behavior.isOpen && !model.isOpen { youTubeMusicURL = Self.installedYouTubeMusic() }
         if model.isOpen != behavior.isOpen || model.showsBesideNotch != behavior.showsBesideNotch {

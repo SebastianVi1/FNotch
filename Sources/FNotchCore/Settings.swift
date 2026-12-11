@@ -33,6 +33,13 @@ public struct Settings: Equatable, Sendable {
     public var mirror = false
     public var calendar = false
     public var pomodoro = false
+    public var clipboardNotes = false
+    /// The order of the Widget columns, left to right; always names every Widget once.
+    public var widgetOrder = Widget.allCases
+    /// Where the song's title and artist show while the Panel is closed.
+    public var subtitle = SubtitlePlacement.off
+    /// Hide the notch while something plays and another app's window covers the screen.
+    public var hidesInFullScreen = true
 
     private enum Key {
         static let style = "style"
@@ -42,6 +49,10 @@ public struct Settings: Equatable, Sendable {
         static let mirror = "mirror"
         static let calendar = "calendar"
         static let pomodoro = "pomodoro"
+        static let clipboardNotes = "clipboardNotes"
+        static let widgetOrder = "widgetOrder"
+        static let subtitle = "subtitle"
+        static let hidesInFullScreen = "hidesInFullScreen"
     }
 
     public init() {}
@@ -69,6 +80,18 @@ public struct Settings: Equatable, Sendable {
         if defaults.object(forKey: Key.pomodoro) is Bool {
             pomodoro = defaults.bool(forKey: Key.pomodoro)
         }
+        if defaults.object(forKey: Key.clipboardNotes) is Bool {
+            clipboardNotes = defaults.bool(forKey: Key.clipboardNotes)
+        }
+        if let raw = defaults.string(forKey: Key.subtitle), let saved = SubtitlePlacement(rawValue: raw) {
+            subtitle = saved
+        }
+        if defaults.object(forKey: Key.hidesInFullScreen) is Bool {
+            hidesInFullScreen = defaults.bool(forKey: Key.hidesInFullScreen)
+        }
+        if let saved = defaults.stringArray(forKey: Key.widgetOrder) {
+            widgetOrder = Widget.complete(saved.compactMap(Widget.init(rawValue:)))
+        }
     }
 
     public func save(to defaults: UserDefaults) {
@@ -79,5 +102,9 @@ public struct Settings: Equatable, Sendable {
         defaults.set(mirror, forKey: Key.mirror)
         defaults.set(calendar, forKey: Key.calendar)
         defaults.set(pomodoro, forKey: Key.pomodoro)
+        defaults.set(clipboardNotes, forKey: Key.clipboardNotes)
+        defaults.set(widgetOrder.map(\.rawValue), forKey: Key.widgetOrder)
+        defaults.set(subtitle.rawValue, forKey: Key.subtitle)
+        defaults.set(hidesInFullScreen, forKey: Key.hidesInFullScreen)
     }
 }
