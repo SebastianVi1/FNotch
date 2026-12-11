@@ -41,12 +41,20 @@ struct NowPlayingView: View {
     let send: (PlaybackCommand) -> Void
     let openSource: () -> Void
     @Environment(\.panelScale) private var s
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Two colors from the art, for the backdrop and the progress bar; nil until read.
+    @State private var palette: [Color]?
+
+    /// The colors in use: none in Black and white, so the player stays gray.
+    private var tint: [Color]? { style.showsColor ? palette : nil }
 
     var body: some View {
         HStack(spacing: 16 * s) {
             Button(action: openSource) {
                 Artwork(image: artwork, side: 96 * s)
                     .grayscale(style.showsColor ? 0 : 1)
+                    .id(artwork.map(ObjectIdentifier.init))
+                    .transition(.opacity)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -56,17 +64,29 @@ struct NowPlayingView: View {
                     .font(.system(size: 15 * s, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    .contentTransition(.opacity)
                 Text(nowPlaying.artistText)
                     .font(.system(size: 11 * s))
                     .foregroundStyle(.white.opacity(nowPlaying.artist == nil ? 0.45 : 0.75))
                     .lineLimit(1)
+                    .contentTransition(.opacity)
                 Controls(isPlaying: nowPlaying.isPlaying, send: send)
-                ProgressBar(nowPlaying: nowPlaying, animates: animatesProgress)
+                ProgressBar(nowPlaying: nowPlaying, animates: animatesProgress, tint: tint)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 26 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            if let tint {
+                AmbientBackdrop(colors: tint, animates: !reduceMotion)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: nowPlaying.title)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: artwork.map(ObjectIdentifier.init))
+        .task(id: artwork.map(ObjectIdentifier.init)) {
+            palette = artwork.flatMap(ArtPalette.colors(for:))
+        }
         .accessibilityElement(children: .contain)
     }
 }
@@ -75,6 +95,7 @@ private struct Controls: View {
     let isPlaying: Bool
     let send: (PlaybackCommand) -> Void
     @Environment(\.panelScale) private var s
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 20 * s) {
@@ -87,6 +108,7 @@ private struct Controls: View {
     private func button(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
         Button { send(command) } label: {
             Image(systemName: symbol).font(.system(size: 15 * s)).foregroundStyle(.white)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .frame(width: 26 * s, height: 18 * s).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -99,6 +121,8 @@ private struct Controls: View {
 private struct ProgressBar: View {
     let nowPlaying: NowPlaying
     let animates: Bool
+    /// The colors of the fill, taken from the art; nil for plain white.
+    var tint: [Color]? = nil
     @Environment(\.panelScale) private var s
 
     var body: some View {
@@ -119,7 +143,10 @@ private struct ProgressBar: View {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.2))
-                    Capsule().fill(.white).frame(width: geometry.size.width * fraction)
+                    Capsule()
+                        .fill(tint.map { AnyShapeStyle(LinearGradient(colors: $0, startPoint: .leading, endPoint: .trailing)) }
+                              ?? AnyShapeStyle(.white))
+                        .frame(width: geometry.size.width * fraction)
                 }
             }
             .frame(height: 4 * s)
@@ -135,5 +162,27 @@ private struct ProgressBar: View {
     private static func clock(_ seconds: Double) -> String {
         let whole = Int(seconds)
         return String(format: "%d:%02d", whole / 60, whole % 60)
+    }
+}
+
+/// Two soft blobs in the art's colors that drift slowly behind the player. Still when `animates`
+/// is false (Reduce Motion).
+private struct AmbientBackdrop: View {
+    let colors: [Color]
+    let animates: Bool
+    @State private var drifted = false
+
+    var body: some View {
+        ZStack {
+            RadialGradient(colors: [colors[0].opacity(0.45), .clear],
+                           center: drifted ? UnitPoint(x: 0.1, y: 0.95) : UnitPoint(x: 0.3, y: 1.0),
+                           startRadius: 0, endRadius: 190)
+            RadialGradient(colors: [colors[1].opacity(0.4), .clear],
+                           center: drifted ? UnitPoint(x: 0.95, y: 0.1) : UnitPoint(x: 0.7, y: 0.0),
+                           startRadius: 0, endRadius: 170)
+        }
+        .animation(animates ? .easeInOut(duration: 8).repeatForever(autoreverses: true) : nil, value: drifted)
+        .onAppear { if animates { drifted = true } }
+        .allowsHitTesting(false)
     }
 }

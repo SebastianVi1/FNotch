@@ -34,6 +34,19 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 8) {
+                    ForEach(SettingsPreset.allCases, id: \.self) { preset in
+                        Button(preset.title) { settings.apply(preset) }
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            } header: {
+                Text("Presets")
+            } footer: {
+                Text("A preset sets the look, the Widgets and the subtitle. It keeps the music player and the full-screen choice.")
+            }
+
             Section("Appearance") {
                 Picker("Style", selection: $settings.style) {
                     Text("Solid").tag(Style.solid)
@@ -58,12 +71,20 @@ struct SettingsView: View {
 
             Section("Music") {
                 Toggle("Music player", isOn: $settings.musicPlayer)
+                Toggle("Hide the notch while a video is full screen", isOn: $settings.hidesInFullScreen)
+                Picker("Song subtitle", selection: $settings.subtitle) {
+                    ForEach(SubtitlePlacement.allCases, id: \.self) { placement in
+                        Text(placement.title).tag(placement)
+                    }
+                }
             }
 
-            Section("Widgets") {
-                Toggle("Mirror", isOn: $settings.mirror)
-                Toggle("Calendar", isOn: $settings.calendar)
-                Toggle("Pomodoro", isOn: $settings.pomodoro)
+            Section {
+                widgetBar
+            } header: {
+                Text("Widgets")
+            } footer: {
+                Text("The bar shows the Panel from left to right. Use the arrows to move a widget.")
             }
 
             Section("General") {
@@ -87,6 +108,76 @@ struct SettingsView: View {
             launchAtLogin.refresh()
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+    }
+
+    /// The Panel's columns as one row, left to right in the order it draws them: the player
+    /// first (it cannot move), then each Widget with its switch and arrows.
+    private var widgetBar: some View {
+        HStack(alignment: .top, spacing: 8) {
+            playerChip
+            ForEach(settings.widgetOrder, id: \.self) { widget in
+                widgetChip(widget)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var playerChip: some View {
+        VStack(spacing: 8) {
+            Text("Player")
+                .font(.callout.weight(.semibold))
+            Text("Always first")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 88)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One Widget: its name, its switch, then arrows that move its column left or right.
+    private func widgetChip(_ widget: Widget) -> some View {
+        let order = settings.widgetOrder
+        let index = order.firstIndex(of: widget) ?? 0
+        return VStack(spacing: 8) {
+            Text(widget.title)
+                .font(.callout.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            Toggle("Show \(widget.title)", isOn: isOn(widget))
+                .toggleStyle(.switch)
+                .labelsHidden()
+            HStack(spacing: 14) {
+                Button {
+                    settings.widgetOrder = Widget.moving(widget, by: -1, in: order)
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+                .disabled(index == 0)
+                .accessibilityLabel("Move \(widget.title) left")
+                Button {
+                    settings.widgetOrder = Widget.moving(widget, by: 1, in: order)
+                } label: {
+                    Image(systemName: "chevron.right")
+                }
+                .disabled(index == order.count - 1)
+                .accessibilityLabel("Move \(widget.title) right")
+            }
+            .buttonStyle(.borderless)
+        }
+        .frame(maxWidth: .infinity, minHeight: 88)
+        .padding(.vertical, 4)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    /// The on/off setting of one Widget.
+    private func isOn(_ widget: Widget) -> Binding<Bool> {
+        switch widget {
+        case .mirror: $settings.mirror
+        case .calendar: $settings.calendar
+        case .pomodoro: $settings.pomodoro
+        case .clipboardNotes: $settings.clipboardNotes
+        }
     }
 
     private func sizeCard(_ size: PanelSize) -> some View {

@@ -235,6 +235,34 @@ private let madeUpCover = NSImage(size: NSSize(width: 144, height: 144), flipped
 #Preview("Mirror, Calendar and Pomodoro, Idle, Small, Translucent") {
     openPanel(.translucent, mirror: true, calendar: true, pomodoro: true)
 }
+/// The Clipboard notes column inside a Translucent Panel, at the given size. Uses made-up notes,
+/// not the saved ones.
+@MainActor
+private func clipboardPanel(_ notes: [String], _ size: PanelSize) -> some View {
+    HStack(spacing: 0) {
+        Rectangle().fill(.white.opacity(0.12)).frame(width: 1).padding(.vertical, 12 * size.scale)
+        ClipboardNotesColumn(notes: notes).frame(width: size.clipboardWidth - 1)
+    }
+    .environment(\.panelScale, size.scale)
+    .frame(width: size.clipboardWidth, height: size.size.height - 32)
+    .background(.black.opacity(0.55))
+    .padding(40)
+    .background(LinearGradient(colors: [.orange, .blue], startPoint: .leading, endPoint: .trailing))
+}
+
+private let madeUpNotes = [
+    "https://developer.apple.com/documentation/swiftui",
+    "Call Sam about the invoice before Friday",
+    "ISBN 978-0-13-468599-1",
+    "A note long enough to wrap onto a second line in the column",
+]
+
+#Preview("Clipboard notes empty, Small, Translucent") { clipboardPanel([], .small) }
+#Preview("Clipboard notes list, Small, Translucent") { clipboardPanel(madeUpNotes, .small) }
+#Preview("Clipboard notes list, Medium, Translucent") { clipboardPanel(madeUpNotes, .medium) }
+#Preview("Clipboard notes column, Black and white") {
+    ClipboardNotesColumn(notes: madeUpNotes).frame(width: 150, height: 122).background(.black)
+}
 #Preview("Settings") { SettingsView() }
 #Preview("Beside the Notch") { besideNotch(.solid) }
 #endif

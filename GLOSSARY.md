@@ -38,3 +38,13 @@ The **Widget** that lists today's events from the user's calendars.
 
 **Pomodoro**:
 The **Widget** with a focus timer that alternates 25 minutes of focus and 5 minutes of break.
+
+**Clipboard notes**:
+The **Widget** that keeps the text the user saves from the clipboard, and copies a saved note back when clicked.
+_Avoid_: Clipboard history, snippets
+
+**Navbar**:
+The row of buttons left of the **Notch** in the open **Panel**: one for each **Section**, then the gear that opens **Settings**.
+
+**Section**:
+A page of the open **Panel** chosen from the **Navbar**: **Home** (the player or **Idle view** with the **Widgets**) or **AirDrop** (a drop area that sends files). Every close returns the Panel to Home.

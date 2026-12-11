@@ -78,4 +78,39 @@ final class AppSettings {
             holdPanelOpen()
         }
     }
+
+    /// The order of the Widget columns. Reordering holds the Panel open briefly so the user sees it.
+    var widgetOrder: [Widget] {
+        get { values.widgetOrder }
+        set {
+            guard newValue != values.widgetOrder else { return }
+            values.widgetOrder = newValue
+            holdPanelOpen()
+        }
+    }
+
+    var subtitle: SubtitlePlacement {
+        get { values.subtitle }
+        set { values.subtitle = newValue }
+    }
+
+    var hidesInFullScreen: Bool {
+        get { values.hidesInFullScreen }
+        set { values.hidesInFullScreen = newValue }
+    }
+
+    /// Applies a preset to everything it sets, and holds the Panel open so the change shows.
+    func apply(_ preset: SettingsPreset) {
+        values = preset.applied(to: values)
+        holdPanelOpen()
+    }
+
+    var clipboardNotes: Bool {
+        get { values.clipboardNotes }
+        set {
+            guard newValue != values.clipboardNotes else { return }
+            values.clipboardNotes = newValue
+            holdPanelOpen()
+        }
+    }
 }

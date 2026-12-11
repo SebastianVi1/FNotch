@@ -25,12 +25,16 @@ public enum PanelSize: String, CaseIterable, Sendable {
     /// The width of the Pomodoro column, which grows with the Panel.
     public var pomodoroWidth: CGFloat { 120 * scale }
 
+    /// The width of the Clipboard notes column, which grows with the Panel.
+    public var clipboardWidth: CGFloat { 150 * scale }
+
     /// The width of one Widget's column (its divider included).
     public func width(of widget: Widget) -> CGFloat {
         switch widget {
         case .mirror: mirrorWidth
         case .calendar: calendarWidth
         case .pomodoro: pomodoroWidth
+        case .clipboardNotes: clipboardWidth
         }
     }
 

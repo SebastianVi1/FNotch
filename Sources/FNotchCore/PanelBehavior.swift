@@ -13,8 +13,21 @@ public struct PanelBehavior: Sendable {
 
     public private(set) var isOpen = false {
         didSet {
-            if !isOpen { showsMirror = false }
+            if !isOpen {
+                showsMirror = false
+                section = .home
+            }
         }
+    }
+
+    /// The section the open Panel shows. Every close returns it to Home, so reopening never
+    /// lands on another section.
+    public private(set) var section = PanelSection.home
+
+    /// Shows a section; used by the navbar while the Panel is open.
+    public mutating func show(_ section: PanelSection) {
+        guard isOpen else { return }
+        self.section = section
     }
     /// What the user chose the Idle view to show.
     public var idle = IdleChoice.clockAndWave
@@ -73,6 +86,36 @@ public struct PanelBehavior: Sendable {
     /// depend on the Panel being open: the timer keeps running while the Panel is closed.
     public var pomodoroOn = false
 
+    /// Whether the Clipboard notes widget is added (the setting). Its notes stay saved when it is
+    /// removed. Nothing runs while it is shown: the clipboard is read only when the user presses Paste.
+    public var clipboardNotesOn = false
+
+    /// The order of the Widget columns, left to right (the setting).
+    public var widgetOrder = Widget.allCases
+
+    /// Where the title and artist show beside or below the closed Notch (the setting).
+    public var subtitlePlacement = SubtitlePlacement.off
+
+    /// True while the notch is hidden for a full-screen video: the Panel is closed and nothing
+    /// shows beside the Notch. Set by the controller; see `FullScreenRule`.
+    public var isSuppressed = false {
+        didSet {
+            guard isSuppressed else { return }
+            pending = nil
+            isOpen = false
+        }
+    }
+
+    /// The subtitle for the current state: inside the open Panel (`.beside`), or below the
+    /// closed Notch while the art shows (`.below`). Nil when it is off or nothing plays.
+    public var subtitle: String? {
+        switch subtitlePlacement {
+        case .off: nil
+        case .beside: isOpen ? nowPlaying?.subtitleLine : nil
+        case .below: showsBesideNotch ? nowPlaying?.subtitleLine : nil
+        }
+    }
+
     /// When the state next changes if nothing else happens; nil when nothing is pending.
     /// Lets the caller sleep until then instead of polling.
     public var nextChange: Double? {
@@ -83,7 +126,7 @@ public struct PanelBehavior: Sendable {
     /// `lingerAfterPausing` seconds after it pauses. The Panel shows the track itself when open.
     public static let lingerAfterPausing = 3.0
     public var showsBesideNotch: Bool {
-        guard !isOpen, let nowPlaying else { return false }
+        guard !isOpen, !isSuppressed, let nowPlaying else { return false }
         return nowPlaying.isPlaying || (hideAt.map { clock < $0 } ?? false)
     }
 
@@ -125,9 +168,11 @@ public struct PanelBehavior: Sendable {
 
     /// What the player reports now; nil when nothing is playing or it could not be read.
     /// `now` defaults to the latest time the behavior knows.
-    public mutating func playback(_ nowPlaying: NowPlaying?, at now: Double? = nil) {
+    public mutating func playback(_ report: NowPlaying?, at now: Double? = nil) {
         if let now { clock = max(clock, now) }
         guard musicPlayerOn else { return }
+        // Messaging and call apps are not media: their reports count as nothing playing.
+        let nowPlaying = MediaSources.shown(report)
         let wasPlaying = self.nowPlaying?.isPlaying == true
         switch nowPlaying?.isPlaying {
         case true?: hideAt = nil
@@ -158,7 +203,7 @@ public struct PanelBehavior: Sendable {
 
     public mutating func pointer(overPanel: Bool, at now: Double) {
         time(passesTo: now)
-        if heldOpen { return }
+        if heldOpen || isSuppressed { return }
         if overPanel == isOpen {
             pending = nil
         } else if pending == nil {
