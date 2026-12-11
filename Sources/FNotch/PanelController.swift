@@ -63,6 +63,9 @@ final class PanelModel {
     var subtitle: String?
     /// Synced lyrics for the song playing; set only while the subtitle is below the Notch.
     var lyrics: SyncedLyrics?
+    /// True while the pointer is over the right side of the closed Notch: the wave gives way to
+    /// the playback buttons.
+    var sideHovered = false
     /// The section the open Panel shows; set by the navbar through `showSection`.
     var section = PanelSection.home
     var showSection: (PanelSection) -> Void = { _ in }
@@ -110,6 +113,8 @@ final class PanelController {
     private var behavior = PanelBehavior()
     /// Whether the Calendar was last told the Panel is open with the widget added.
     private var calendarRuns = false
+    /// Whether the pointer is over the side controls of the closed Notch (set by evaluatePointer).
+    private var pointerOnSideControls = false
     /// The song whose lyrics were last asked for, and the lookup in progress.
     private var lyricsKey: String?
     private var lyricsTask: Task<Void, Never>?
@@ -640,9 +645,16 @@ final class PanelController {
         if let geometry {
             let hovering = geometry.isHovering(NSEvent.mouseLocation, isOpen: behavior.isOpen)
             behavior.pointer(overPanel: hovering, at: now)
+            // The area follows the pill's current width, so a pill that widens under the pointer
+            // stays under it.
+            pointerOnSideControls = !behavior.isOpen
+                && SideLayout.sideRect(notch: geometry.notch, scale: model.scale, expanded: model.sideHovered)
+                    .contains(NSEvent.mouseLocation)
         } else {
             behavior.time(passesTo: now)
+            pointerOnSideControls = false
         }
+        assign(\.sideHovered, pointerOnSideControls)
         apply()
     }
 
@@ -650,7 +662,10 @@ final class PanelController {
     /// Does nothing when neither the result nor the next change differs from last time,
     /// so a stream of mouse moves costs only a rectangle test.
     private func apply() {
-        if window.ignoresMouseEvents == behavior.isOpen { window.ignoresMouseEvents = !behavior.isOpen }
+        // Open, the window takes the mouse. Closed, it takes it only over the side controls, so
+        // the rest of the top of the screen still gets its clicks.
+        let ignores = !(behavior.isOpen || (pointerOnSideControls && behavior.showsBesideNotch))
+        if window.ignoresMouseEvents != ignores { window.ignoresMouseEvents = ignores }
         // Opening or closing is the moment the model catches up with what was skipped.
         if behavior.isOpen && !model.isOpen { youTubeMusicURL = Self.installedYouTubeMusic() }
         if model.isOpen != behavior.isOpen || model.showsBesideNotch != behavior.showsBesideNotch {

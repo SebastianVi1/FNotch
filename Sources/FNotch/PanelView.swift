@@ -208,18 +208,23 @@ struct PanelView: View {
         let fadeOut: Animation = .easeOut(duration: reduceMotion ? 0.2 : 0.1)
         return Group {
             if model.showsBesideNotch {
-                let side = max(16, model.notchSize.height - 12)
+                let side = SideLayout.side(notchHeight: model.notchSize.height)
+                let slot = SideLayout.slot(notchHeight: model.notchSize.height, scale: model.scale,
+                                           expanded: model.sideHovered)
                 let below = model.subtitlePlacement == .below ? model.subtitle : nil
                 ZStack(alignment: .top) {
                     HStack(spacing: 0) {
                         BesideArt(image: model.artwork, side: side)
                             .grayscale(model.style.showsColor ? 0 : 1)
+                            .frame(width: slot, alignment: .trailing)
                         Spacer(minLength: model.notchSize.width)
-                        EqualizerView(animating: !reduceMotion && model.isPlaying)
-                            .frame(width: side, height: side)
+                        SideControls(isPlaying: model.isPlaying, send: model.send, scale: model.scale,
+                                     hovered: model.sideHovered, height: side)
+                            .frame(width: slot, height: model.notchSize.height, alignment: .leading)
                     }
                     .padding(.horizontal, 8)
-                    .frame(width: model.notchSize.width + 2 * side + 16, height: model.notchSize.height)
+                    .frame(width: model.notchSize.width + 2 * (slot + 8), height: model.notchSize.height)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.sideHovered)
                     .background(UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10,
                                                        style: .continuous).fill(.black))
                     if let below {
@@ -262,6 +267,51 @@ struct PanelView: View {
             .font(.system(size: 10 * model.scale, weight: .medium))
             .foregroundStyle(.white.opacity(0.85))
             .lineLimit(1)
+    }
+
+    /// The right side of the closed Notch: a wave while the song plays, and, while the pointer is
+    /// over it, previous, play/pause and next. Clicks reach it only while the pointer is over it
+    /// (see PanelController), so the rest of the screen is not blocked.
+    private struct SideControls: View {
+        let isPlaying: Bool
+        let send: (PlaybackCommand) -> Void
+        let scale: CGFloat
+        let hovered: Bool
+        /// Height of the wave, the same as the art beside it.
+        let height: CGFloat
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            ZStack(alignment: .leading) {
+                if hovered {
+                    HStack(spacing: 6 * scale) {
+                        button("backward.fill", "Previous", .previous)
+                        button(isPlaying ? "pause.fill" : "play.fill", isPlaying ? "Pause" : "Play",
+                               isPlaying ? .pause : .play)
+                        button("forward.fill", "Next", .next)
+                    }
+                    .transition(.opacity)
+                } else {
+                    EqualizerView(animating: !reduceMotion && isPlaying)
+                        .frame(width: 16 * scale, height: height)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: hovered)
+        }
+
+        private func button(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
+            Button { send(command) } label: {
+                Image(systemName: symbol)
+                    .font(.system(size: 10 * scale, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 16 * scale, height: 16 * scale)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+        }
     }
 
     /// Solid black beside the Notch, so the two read as one shape, then fading to see-through.
