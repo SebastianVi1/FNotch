@@ -40,6 +40,8 @@ public struct Settings: Equatable, Sendable {
     public var subtitle = SubtitlePlacement.off
     /// Hide the notch while something plays and another app's window covers the screen.
     public var hidesInFullScreen = true
+    /// The name other LocalSend devices see for this app. A first launch makes one up.
+    public var localSendAlias = ""
 
     private enum Key {
         static let style = "style"
@@ -53,6 +55,7 @@ public struct Settings: Equatable, Sendable {
         static let widgetOrder = "widgetOrder"
         static let subtitle = "subtitle"
         static let hidesInFullScreen = "hidesInFullScreen"
+        static let localSendAlias = "localSendAlias"
     }
 
     public init() {}
@@ -89,6 +92,12 @@ public struct Settings: Equatable, Sendable {
         if defaults.object(forKey: Key.hidesInFullScreen) is Bool {
             hidesInFullScreen = defaults.bool(forKey: Key.hidesInFullScreen)
         }
+        if let saved = defaults.string(forKey: Key.localSendAlias).flatMap(LocalSendAlias.cleaned) {
+            localSendAlias = saved
+        } else {
+            var generator = SystemRandomNumberGenerator()
+            localSendAlias = LocalSendAlias.random(using: &generator)
+        }
         if let saved = defaults.stringArray(forKey: Key.widgetOrder) {
             widgetOrder = Widget.complete(saved.compactMap(Widget.init(rawValue:)))
         }
@@ -106,5 +115,6 @@ public struct Settings: Equatable, Sendable {
         defaults.set(widgetOrder.map(\.rawValue), forKey: Key.widgetOrder)
         defaults.set(subtitle.rawValue, forKey: Key.subtitle)
         defaults.set(hidesInFullScreen, forKey: Key.hidesInFullScreen)
+        defaults.set(localSendAlias, forKey: Key.localSendAlias)
     }
 }
