@@ -5,6 +5,9 @@ import SwiftUI
 /// the one chosen. Takes the whole open Panel below the navbar.
 struct LocalSendView: View {
     let service: LocalSendService
+    /// Whether the Panel is open. The section stays chosen while it is closed, but the search
+    /// runs only while it can be seen.
+    let isOpen: Bool
     @Environment(\.panelScale) private var s
     @State private var chosenID: String?
     /// A reminder shown for a moment, such as picking a device before dropping.
@@ -19,7 +22,9 @@ struct LocalSendView: View {
         FileDropArea(prompt: prompt, status: service.transfer.message ?? notice, onFiles: send) {
             peerList
         }
-        .onAppear(perform: service.start)
+        .onChange(of: isOpen, initial: true) { _, open in
+            if open { service.start() } else { service.stop() }
+        }
         .onDisappear(perform: service.stop)
         .task(id: notice) {
             guard notice != nil else { return }

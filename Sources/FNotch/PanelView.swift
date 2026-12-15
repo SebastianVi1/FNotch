@@ -55,7 +55,7 @@ struct PanelView: View {
                 AirDropView(send: model.sendAirDrop)
                     .frame(width: model.openSize.width, height: model.openSize.height - model.notchSize.height)
             case .localSend:
-                LocalSendView(service: model.localSend)
+                LocalSendView(service: model.localSend, isOpen: model.isOpen)
                     .frame(width: model.openSize.width, height: model.openSize.height - model.notchSize.height)
             }
         }

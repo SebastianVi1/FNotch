@@ -47,7 +47,7 @@ _Avoid_: Clipboard history, snippets
 The row of buttons left of the **Notch** in the open **Panel**: one for each **Section**, then the gear that opens **Settings**.
 
 **Section**:
-A page of the open **Panel** chosen from the **Navbar**: **Home** (the player or **Idle view** with the **Widgets**), **AirDrop** (a drop area that sends files) or **LocalSend** (the same, to a device chosen by name). Every close returns the Panel to Home.
+A page of the open **Panel** chosen from the **Navbar**: **Home** (the player or **Idle view** with the **Widgets**), **AirDrop** (a drop area that sends files) or **LocalSend** (the same, to a device chosen by name). The Panel reopens on the last Section shown.
 
 **Recipient**:
 The device near the user, running LocalSend, that the **LocalSend** section sends files to. It is shown by the name its owner gave it.
