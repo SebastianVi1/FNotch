@@ -11,7 +11,7 @@ private func openedBehavior() -> PanelBehavior {
 
 @Test func thePanelStartsOnHome() {
     #expect(PanelBehavior().section == .home)
-    #expect(PanelSection.allCases == [.home, .airDrop])
+    #expect(PanelSection.allCases == [.home, .airDrop, .localSend])
 }
 
 @Test func theNavbarShowsTheChosenSectionWhileOpen() {
@@ -43,4 +43,5 @@ private func openedBehavior() -> PanelBehavior {
 @Test func sectionsHaveTitlesForTheNavbar() {
     #expect(PanelSection.home.title == "Home")
     #expect(PanelSection.airDrop.title == "AirDrop")
+    #expect(PanelSection.localSend.title == "LocalSend")
 }

@@ -44,8 +44,8 @@ struct PanelView: View {
     /// The player or Idle view at the Panel size, then a divider and a column for each added
     /// Widget, in the order set in Settings, each taking exactly its width. With any Widget, the
     /// Idle view's glow is drawn once across the whole Panel, so it does not end at a divider.
-    /// The page of the open Panel the navbar chose. Home has the Widgets; AirDrop takes the
-    /// whole Panel below the navbar.
+    /// The page of the open Panel the navbar chose. Home has the Widgets; the others take
+    /// the whole Panel below the navbar.
     private var content: some View {
         ZStack {
             switch model.section {
@@ -53,6 +53,9 @@ struct PanelView: View {
                 homeContent
             case .airDrop:
                 AirDropView(send: model.sendAirDrop)
+                    .frame(width: model.openSize.width, height: model.openSize.height - model.notchSize.height)
+            case .localSend:
+                LocalSendView(service: model.localSend)
                     .frame(width: model.openSize.width, height: model.openSize.height - model.notchSize.height)
             }
         }
@@ -151,6 +154,7 @@ struct PanelView: View {
         switch section {
         case .home: "house.fill"
         case .airDrop: "dot.radiowaves.left.and.right"
+        case .localSend: "paperplane.fill"
         }
     }
 

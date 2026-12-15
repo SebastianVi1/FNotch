@@ -71,6 +71,8 @@ final class PanelModel {
     var showSection: (PanelSection) -> Void = { _ in }
     /// Sends files with AirDrop; false when it could not start.
     var sendAirDrop: ([URL]) -> Bool = { _ in false }
+    /// The devices LocalSend found and the file sends to them; views read it directly.
+    let localSend = LocalSendService()
     /// Saved clipboard text. Does nothing until asked; views read `clipboardNotes.notes`.
     let clipboardNotes = ClipboardNotesService()
     /// Whether a Widget is added (its setting is on).
