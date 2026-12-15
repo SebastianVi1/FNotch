@@ -10,6 +10,11 @@ final class AppSettings {
         didSet { values.save(to: .standard) }
     }
 
+    /// Saves what loading made up, so the LocalSend alias is the same at the next launch.
+    private init() {
+        values.save(to: .standard)
+    }
+
     /// How long the Panel is held open after its size or a Widget changes, or a Pomodoro phase ends.
     private static let holdDuration = Duration.seconds(2)
 
@@ -112,5 +117,20 @@ final class AppSettings {
             values.clipboardNotes = newValue
             holdPanelOpen()
         }
+    }
+
+    /// The name other LocalSend devices see. Text with nothing in it is ignored.
+    var localSendAlias: String {
+        get { values.localSendAlias }
+        set {
+            guard let alias = LocalSendAlias.cleaned(newValue), alias != values.localSendAlias else { return }
+            values.localSendAlias = alias
+        }
+    }
+
+    /// Replaces the LocalSend alias with a new made-up one.
+    func rollLocalSendAlias() {
+        var generator = SystemRandomNumberGenerator()
+        values.localSendAlias = LocalSendAlias.random(using: &generator)
     }
 }
