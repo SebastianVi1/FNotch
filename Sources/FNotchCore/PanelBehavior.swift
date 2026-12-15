@@ -13,15 +13,12 @@ public struct PanelBehavior: Sendable {
 
     public private(set) var isOpen = false {
         didSet {
-            if !isOpen {
-                showsMirror = false
-                section = .home
-            }
+            if !isOpen { showsMirror = false }
         }
     }
 
-    /// The section the open Panel shows. Every close returns it to Home, so reopening never
-    /// lands on another section.
+    /// The section the open Panel shows. A close keeps it, so the Panel reopens where the user
+    /// left it, ready for another drop in the same section.
     public private(set) var section = PanelSection.home
 
     /// Shows a section; used by the navbar while the Panel is open.

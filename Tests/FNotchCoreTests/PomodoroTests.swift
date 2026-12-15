@@ -413,9 +413,11 @@ private func running(_ phase: PomodoroPhase = .focus) -> PomodoroTimer {
 @Test func pomodoroSettingChangesNothingElseInTheSavedValues() {
     let defaults = scratchDefaults()
     var settings = Settings()
+    settings.localSendAlias = "Brave Pear"
     settings.pomodoro = true
     settings.save(to: defaults)
     var expected = Settings()
+    expected.localSendAlias = "Brave Pear"
     expected.pomodoro = true
     #expect(Settings(loadingFrom: defaults) == expected)
 }

@@ -14,6 +14,8 @@
     <key>NSAppleEventsUsageDescription</key><string>FNotch switches to the Safari tab that is playing your song.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>FNotch shows today's events from your calendars in the notch. It never changes them.</string>
     <key>NSCameraUsageDescription</key><string>FNotch shows you your camera as a mirror in the notch. Nothing is recorded.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>FNotch finds the devices near you that run LocalSend, so you can send them files.</string>
+    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>

@@ -3,12 +3,14 @@
 public enum PanelSection: String, CaseIterable, Sendable {
     case home
     case airDrop
+    case localSend
 
     /// The name shown for the section's navbar button.
     public var title: String {
         switch self {
         case .home: "Home"
         case .airDrop: "AirDrop"
+        case .localSend: "LocalSend"
         }
     }
 }
