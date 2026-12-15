@@ -22,6 +22,7 @@ Demo GIF: save it as docs/demo.gif, then delete this line and the two comment ma
 - **See what's playing at a glance.** The cover and a little equalizer sit beside the notch while the panel is closed.
 - **Pick up where you left off.** If you use the YouTube Music app, your last song waits there with a play button.
 - **Check your face before a call.** Turn on the Mirror in Settings and click it to see your camera. Nothing is recorded, and the camera stops when the panel closes.
+- **Send files to other devices.** Drop files in the AirDrop section, or in the LocalSend section to send them to a computer or phone near you that runs [LocalSend](https://localsend.org). It shows each device by name, and you pick where the files go. FNotch sends only; it does not receive.
 - **Check the time.** When nothing is playing you get a clock, a soft wave, or both.
 
 ## Make it yours
