@@ -26,6 +26,30 @@ final class SettingsWindow {
     }
 }
 
+/// The LocalSend alias as text. It is saved when the user presses Return, so a half-typed
+/// name is never sent; the button makes up a new one.
+private struct LocalSendNameField: View {
+    @Bindable private var settings = AppSettings.shared
+    @State private var draft = AppSettings.shared.localSendAlias
+
+    var body: some View {
+        HStack {
+            TextField("Name", text: $draft)
+                .onSubmit(commit)
+            Button("New name") {
+                settings.rollLocalSendAlias()
+                draft = settings.localSendAlias
+            }
+        }
+        .onDisappear(perform: commit)
+    }
+
+    private func commit() {
+        settings.localSendAlias = draft
+        draft = settings.localSendAlias
+    }
+}
+
 struct SettingsView: View {
     static let minimumSize = CGSize(width: 620, height: 520)
 
@@ -85,6 +109,14 @@ struct SettingsView: View {
                 Text("Widgets")
             } footer: {
                 Text("The bar shows the Panel from left to right. Use the arrows to move a widget.")
+            }
+
+            Section {
+                LocalSendNameField()
+            } header: {
+                Text("LocalSend")
+            } footer: {
+                Text("The name the other devices show when you send them files.")
             }
 
             Section("General") {
