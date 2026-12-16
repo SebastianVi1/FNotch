@@ -1,3 +1,4 @@
+import AppKit
 import FNotchCore
 import SwiftUI
 
@@ -111,6 +112,9 @@ struct PanelView: View {
     /// Side inset shared with the content below.
     private var inset: CGFloat { 26 * model.scale }
 
+    /// Room at the right of the top strip kept clear of the close button.
+    private var textTrailing: CGFloat { 32 * model.scale }
+
     /// Width free on each side of the physical Notch in the top strip.
     private var sideRoom: CGFloat { max(0, (model.openSize.width - model.notchSize.width) / 2) }
 
@@ -131,7 +135,26 @@ struct PanelView: View {
             .frame(width: sideRoom, alignment: .trailing)
         }
         .frame(width: model.openSize.width, height: model.notchSize.height, alignment: .leading)
+        .overlay(alignment: .trailing) {
+            closeButton
+                .padding(.trailing, 8 * model.scale)
+        }
         .transition(.opacity)
+    }
+
+    /// The X at the top right of the open Panel: quits FNotch.
+    private var closeButton: some View {
+        Button { NSApp.terminate(nil) } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 10 * model.scale, weight: .bold))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: 20 * model.scale, height: 20 * model.scale)
+                .background(Circle().fill(.white.opacity(0.12)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Quit FNotch")
+        .help("Quit FNotch")
     }
 
     /// One button per section, then the gear, which opens Settings (it is an action, not a section).
@@ -181,8 +204,8 @@ struct PanelView: View {
             .foregroundStyle(.white.opacity(0.8))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(maxWidth: max(0, sideRoom - inset - 8), alignment: .trailing)
-            .padding(.trailing, inset)
+            .frame(maxWidth: max(0, sideRoom - textTrailing - 4 * model.scale), alignment: .trailing)
+            .padding(.trailing, textTrailing)
             .allowsHitTesting(false)
     }
 
@@ -196,8 +219,8 @@ struct PanelView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .frame(maxWidth: max(0, sideRoom - inset - 8), alignment: .trailing)
-        .padding(.trailing, inset)
+        .frame(maxWidth: max(0, sideRoom - textTrailing - 4 * model.scale), alignment: .trailing)
+        .padding(.trailing, textTrailing)
         .allowsHitTesting(false)
     }
 
